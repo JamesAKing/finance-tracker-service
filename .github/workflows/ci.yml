@@ -27,6 +27,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run lint:api
+      - run: npm run generate:types
+      - name: Check the API types match openapi.yaml
+        run: git diff --exit-code -- src/api/openapi.ts || (echo "::error::src/api/openapi.ts is out of date. Run npm run generate:types and commit it." && exit 1)
       - run: npm run fmt:check
       - run: npx tsc --noEmit
       - run: npm run build

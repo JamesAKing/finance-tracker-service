@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import express from "express";
 import * as client from "openid-client";
 import { z } from "zod";
+import type { ApiRequest, ApiResponse } from "../../api/handlers.ts";
 import { CSRF_COOKIE, csrfCookieOptions } from "../../middleware/require-csrf.ts";
 import type { AuthFlow, CodeExchange, OidcClient } from "./oidc.ts";
 import { createRequireAuth, currentUser, SESSION_COOKIE } from "./require-auth.ts";
@@ -119,10 +120,14 @@ export function createAuthRouter({
     }
   });
 
-  router.get("/me", requireAuth, (_req, res) => {
-    res.set("Cache-Control", "no-store");
-    res.json({ email: currentUser(res).email });
-  });
+  router.get(
+    "/me",
+    requireAuth,
+    (_req: ApiRequest<"getCurrentUser">, res: ApiResponse<"getCurrentUser">) => {
+      res.set("Cache-Control", "no-store");
+      res.json({ email: currentUser(res).email });
+    },
+  );
 
   router.post("/logout", async (req, res) => {
     const incomingToken: unknown = req.cookies[SESSION_COOKIE];
@@ -146,7 +151,7 @@ export function createAuthRouter({
     res.redirect(endSessionUrl.href);
   });
 
-  router.get("/csrf", (req, res) => {
+  router.get("/csrf", (req: ApiRequest<"getCsrfToken">, res: ApiResponse<"getCsrfToken">) => {
     const possibleCsrfToken: unknown = req.cookies[CSRF_COOKIE];
 
     const csrfToken =
