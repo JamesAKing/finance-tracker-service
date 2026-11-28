@@ -1,7 +1,39 @@
-import { bytea, pgTable, uuid, text, customType, timestamp, index, foreignKey, primaryKey, unique } from "drizzle-orm/pg-core"
+import { bytea, pgTable, uuid, customType, text, timestamp, index, foreignKey, primaryKey, unique, check } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
+
+export const accountChanges = pgTable("account_changes", {
+	id: uuid().defaultRandom().primaryKey(),
+	bankAccountId: uuid("bank_account_id").notNull(),
+	field: text().notNull(),
+	oldValue: text("old_value"),
+	newValue: text("new_value"),
+	changedAt: timestamp("changed_at", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	foreignKey({
+		columns: [table.bankAccountId],
+		foreignColumns: [bankAccounts.id],
+		name: "account_changes_bank_account_id_fkey"
+	}).onDelete("cascade"),
+	index("account_changes_bank_account_id_idx").using("btree", table.bankAccountId.asc().nullsLast()),
+]);
+
+export const bankAccounts = pgTable("bank_accounts", {
+	id: uuid().defaultRandom().primaryKey(),
+	userId: uuid("user_id").notNull(),
+	name: text().notNull(),
+	archivedAt: timestamp("archived_at", { withTimezone: true }),
+	createdAt: timestamp("created_at", { withTimezone: true }).default(sql`now()`).notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	foreignKey({
+		columns: [table.userId],
+		foreignColumns: [users.id],
+		name: "bank_accounts_user_id_fkey"
+	}).onDelete("cascade"),
+	index("bank_accounts_user_id_idx").using("btree", table.userId.asc().nullsLast()),
+check("bank_accounts_name_check", sql`(btrim(name) <> ''::text)`),]);
 
 export const sessions = pgTable("sessions", {
 	id: uuid().defaultRandom().primaryKey(),
