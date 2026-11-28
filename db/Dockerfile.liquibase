@@ -1,4 +1,4 @@
-FROM liquibase/liquibase:5.0.4-alpine
+FROM liquibase/liquibase:5.0.4-alpine AS runtime
 RUN lpm add postgresql --global
 USER 0:0
 RUN apk upgrade --no-cache && rm /liquibase/bin/lpm /usr/local/bin/lpm
