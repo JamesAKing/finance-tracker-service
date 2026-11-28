@@ -15,6 +15,8 @@ tags:
     description: Liveness and readiness checks for Docker, load balancers and monitors
   - name: auth
     description: Login through Keycloak and the current session
+  - name: bank-accounts
+    description: Query and command endpoints for bank accounts
 
 paths:
   /health:
@@ -176,6 +178,177 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
+  /bank-accounts:
+    get:
+      operationId: listBankAccounts
+      summary: List the signed-in user's bank accounts
+      tags: [bank-accounts]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, archived]
+            default: active
+      responses:
+        "200":
+          description: The user's bank accounts with the given status, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankAccount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createBankAccount
+      summary: Create a bank account for the signed-in user
+      description: A command. Returns no body. The Location header gives the new bank account's URL.
+      tags: [bank-accounts]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankAccountInput"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              $ref: "#/components/headers/ResourceLocation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /bank-accounts/{bankAccountId}:
+    parameters:
+      - $ref: "#/components/parameters/BankAccountId"
+    get:
+      operationId: getBankAccount
+      summary: Get one of the signed-in user's bank accounts
+      tags: [bank-accounts]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The bank account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateBankAccount
+      summary: Edit a bank account
+      description: A command. Changes only the fields sent. Archived bank accounts can be edited too.
+      tags: [bank-accounts]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankAccountInput"
+      responses:
+        "204":
+          description: Updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /bank-accounts/{bankAccountId}/archive:
+    parameters:
+      - $ref: "#/components/parameters/BankAccountId"
+    post:
+      operationId: archiveBankAccount
+      summary: Archive a bank account
+      description: A command. Archiving a bank account that is already archived also returns 204.
+      tags: [bank-accounts]
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Archived
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /bank-accounts/{bankAccountId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/BankAccountId"
+    post:
+      operationId: restoreBankAccount
+      summary: Restore an archived bank account
+      description: A command. Restoring a bank account that is already active also returns 204.
+      tags: [bank-accounts]
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Restored
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /bank-accounts/{bankAccountId}/changes:
+    parameters:
+      - $ref: "#/components/parameters/BankAccountId"
+    get:
+      operationId: listBankAccountChanges
+      summary: List the changes to a bank account
+      description: The bank account's activity history, newest first.
+      tags: [bank-accounts]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The changes to the bank account, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankAccountChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     sessionCookie:
@@ -242,11 +415,78 @@ components:
           type: string
           format: uri-reference
 
+    BankAccount:
+      type: object
+      additionalProperties: false
+      required: [id, name, archivedAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        archivedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    BankAccountInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "\\S"
+          description: Must contain at least one character that is not a space
+
+    BankAccountChange:
+      type: object
+      additionalProperties: false
+      required: [id, field, oldValue, newValue, changedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        field:
+          type: string
+          enum: [created, name, archived, restored]
+        oldValue:
+          type: [string, "null"]
+        newValue:
+          type: [string, "null"]
+        changedAt:
+          type: string
+          format: date-time
+
+  parameters:
+    BankAccountId:
+      name: bankAccountId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
   headers:
     Location:
       schema:
         type: string
         format: uri
+
+    ResourceLocation:
+      description: The path of the resource that was created
+      schema:
+        type: string
+        format: uri-reference
 
   responses:
     BadRequest:
@@ -281,3 +521,16 @@ components:
             title: Forbidden
             status: 403
             detail: Invalid CSRF token
+
+    NotFound:
+      description:
+        The resource doesn't exist, or it belongs to another user. Both give the same response, so
+        a user can't tell whether another user's resource exists
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Not Found
+            status: 404
+            detail: Bank account not found
