@@ -50,11 +50,11 @@
   },
   "lint-staged": {
     "*.{js,ts}": [
-      "oxfmt",
-      "oxlint"
+      "oxfmt --no-error-on-unmatched-pattern",
+      "oxlint --no-error-on-unmatched-pattern"
     ],
     "*.{json,md}": [
-      "oxfmt"
+      "oxfmt --no-error-on-unmatched-pattern"
     ]
   },
   "engines-strict": {
