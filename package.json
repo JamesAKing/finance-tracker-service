@@ -14,6 +14,7 @@
     "lint": "oxlint",
     "lint:api": "redocly lint openapi.yaml",
     "generate:client": "node scripts/generate-client.ts",
+    "generate:types": "npm ci --prefix tools/openapi-types --no-audit --no-fund --silent && npm run --prefix tools/openapi-types --silent generate",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "test": "node --test",

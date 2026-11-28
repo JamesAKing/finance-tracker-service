@@ -1,0 +1,13 @@
+{
+  "name": "openapi-types-generator",
+  "private": true,
+  "description": "Generates the service's API types from openapi.yaml. Kept apart from the service because openapi-typescript needs TypeScript 5 and the service uses TypeScript 7.",
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript ../../openapi.yaml --output ../../src/api/openapi.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -144,6 +144,32 @@ and actions.
 `openapi.yaml` is the hand-written source of truth for the API. Every request and response
 is validated against it at runtime (`src/api-contract.ts`), and CI lints it with Redocly.
 
+### Types for the service
+
+`src/api/openapi.ts` holds TypeScript types generated from `openapi.yaml` by
+[openapi-typescript](https://openapi-ts.dev). Regenerate them after changing the spec:
+
+```bash
+npm run generate:types
+```
+
+Commit the result. CI regenerates the file and fails if it differs from the committed one.
+
+Use the helpers in `src/api/handlers.ts` to type a route from its `operationId`:
+
+```ts
+router.get("/csrf", (req: ApiRequest<"getCsrfToken">, res: ApiResponse<"getCsrfToken">) => {
+```
+
+The path parameters, query, request body and response body then come from the spec, so `tsc`
+fails when a route does not match it. The runtime check still runs as well.
+
+The generator lives in its own package, `tools/openapi-types`, with its own TypeScript 5.
+openapi-typescript needs the TypeScript 5 compiler API, which TypeScript 7 does not have. The
+service itself still uses TypeScript 7.
+
+### Web client
+
 To regenerate the web client's API code after changing the spec:
 
 ```bash
@@ -165,6 +191,7 @@ script. Never edit the generated files: change the spec and regenerate.
 | `npm run dev`                      | Run the service with file watching, loading `.env`                                 |
 | `npm test`                         | Run the tests (no database needed)                                                 |
 | `npm run lint:api`                 | Lint `openapi.yaml` with Redocly                                                   |
+| `npm run generate:types`           | Generate the service's API types from `openapi.yaml` into `src/api/openapi.ts`     |
 | `npm run generate:client -- <dir>` | Generate a TypeScript fetch client from `openapi.yaml` into `<dir>` (needs Docker) |
 | `npm run lint`                     | Lint with oxlint                                                                   |
 | `npm run fmt`                      | Format with oxfmt                                                                  |
