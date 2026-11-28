@@ -235,25 +235,6 @@ paths:
   /bank-accounts/{bankAccountId}:
     parameters:
       - $ref: "#/components/parameters/BankAccountId"
-    get:
-      operationId: getBankAccount
-      summary: Get one of the signed-in user's bank accounts
-      tags: [bank-accounts]
-      security:
-        - sessionCookie: []
-      responses:
-        "200":
-          description: The bank account
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BankAccount"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
     patch:
       operationId: updateBankAccount
       summary: Edit a bank account
