@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 
 
 
-export const accountChanges = pgTable("account_changes", {
+export const bankAccountChanges = pgTable("bank_account_changes", {
 	id: uuid().defaultRandom().primaryKey(),
 	bankAccountId: uuid("bank_account_id").notNull(),
 	field: text().notNull(),
@@ -14,9 +14,9 @@ export const accountChanges = pgTable("account_changes", {
 	foreignKey({
 		columns: [table.bankAccountId],
 		foreignColumns: [bankAccounts.id],
-		name: "account_changes_bank_account_id_fkey"
+		name: "bank_account_changes_bank_account_id_fkey"
 	}).onDelete("cascade"),
-	index("account_changes_bank_account_id_idx").using("btree", table.bankAccountId.asc().nullsLast()),
+	index("bank_account_changes_bank_account_id_idx").using("btree", table.bankAccountId.asc().nullsLast()),
 ]);
 
 export const bankAccounts = pgTable("bank_accounts", {
