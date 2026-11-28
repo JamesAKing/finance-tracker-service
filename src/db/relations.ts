@@ -2,14 +2,14 @@ import { defineRelations } from "drizzle-orm";
 import * as schema from "./schema.ts";
 
 export const relations = defineRelations(schema, (r) => ({
-	accountChanges: {
+	bankAccountChanges: {
 		bankAccount: r.one.bankAccounts({
-			from: r.accountChanges.bankAccountId,
+			from: r.bankAccountChanges.bankAccountId,
 			to: r.bankAccounts.id
 		}),
 	},
 	bankAccounts: {
-		accountChanges: r.many.accountChanges(),
+		bankAccountChanges: r.many.bankAccountChanges(),
 		user: r.one.users({
 			from: r.bankAccounts.userId,
 			to: r.users.id

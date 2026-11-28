@@ -1,0 +1,13 @@
+--liquibase formatted sql
+
+--changeset james:rename-account-changes
+
+ALTER TABLE account_changes RENAME TO bank_account_changes;
+ALTER INDEX account_changes_bank_account_id_idx RENAME TO bank_account_changes_bank_account_id_idx;
+ALTER TABLE bank_account_changes RENAME CONSTRAINT account_changes_pkey TO bank_account_changes_pkey;
+ALTER TABLE bank_account_changes RENAME CONSTRAINT account_changes_bank_account_id_fkey TO bank_account_changes_bank_account_id_fkey;
+
+--rollback ALTER TABLE bank_account_changes RENAME CONSTRAINT bank_account_changes_bank_account_id_fkey TO account_changes_bank_account_id_fkey;
+--rollback ALTER TABLE bank_account_changes RENAME CONSTRAINT bank_account_changes_pkey TO account_changes_pkey;
+--rollback ALTER INDEX bank_account_changes_bank_account_id_idx RENAME TO account_changes_bank_account_id_idx;
+--rollback ALTER TABLE bank_account_changes RENAME TO account_changes;
