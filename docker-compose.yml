@@ -1,6 +1,6 @@
 services:
   finance-tracker-service-db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     container_name: finance-tracker-service-db
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-finance_tracker}
@@ -9,7 +9,7 @@ services:
     ports:
       - "5434:5432"
     volumes:
-      - finance_tracker_service_db_data:/var/lib/postgresql/data
+      - finance_tracker_service_postgres_data:/var/lib/postgresql
     healthcheck:
       test:
         ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-finance_tracker}"]
@@ -59,4 +59,4 @@ networks:
     external: true
 
 volumes:
-  finance_tracker_service_db_data:
+  finance_tracker_service_postgres_data:
