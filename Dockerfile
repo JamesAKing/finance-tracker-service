@@ -13,7 +13,7 @@ RUN npm ci --omit=dev --ignore-scripts
 
 FROM node:24.22.1-alpine3.24 AS runtime
 ENV NODE_ENV=production
-RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY package.json ./
 COPY --from=deps /app/node_modules ./node_modules
