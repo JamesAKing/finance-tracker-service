@@ -175,11 +175,11 @@ script. Never edit the generated files: change the spec and regenerate.
 
 ## Database
 
-- Postgres 17 runs in Docker on host port **5434** (inside the container it is 5432).
+- Postgres 19 runs in Docker on host port **5434** (inside the container it is 5432).
   5432 is avoided because a local Postgres install often uses it.
 - Connect with a GUI such as DBeaver using host `localhost`, port `5434`, and the
   database, user and password from your `.env`.
-- Data lives in the named Docker volume `finance_tracker_service_db_data`, so it survives
+- Data lives in the named Docker volume `finance_tracker_service_postgres_data`, so it survives
   `npm run db:down`.
 
 ### Migrations
