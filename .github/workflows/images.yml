@@ -40,6 +40,7 @@ jobs:
           load: true
           tags: ${{ matrix.image }}:scan
           cache-from: type=gha,scope=${{ matrix.name }}
+          no-cache-filters: runtime
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
       - name: Scan for vulnerabilities
@@ -71,3 +72,4 @@ jobs:
           tags: ${{ matrix.image }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.name }}
+          no-cache-filters: runtime
