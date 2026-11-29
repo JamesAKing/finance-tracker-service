@@ -5,6 +5,8 @@ import { after, before, describe, it } from "node:test";
 import createApp from "./app.ts";
 import { createDb } from "./db/db.ts";
 import { createFakeAuth } from "./features/auth/auth.fake.ts";
+import { createRequireAuth } from "./features/auth/require-auth.ts";
+import { createFakeBankAccounts } from "./features/bank-accounts/bank-accounts.fake.ts";
 
 // Only the database is needed here, so read DATABASE_URL directly rather than loading the full app config
 const databaseUrl = process.env.DATABASE_URL;
@@ -17,6 +19,11 @@ const unreachableDb = createDb("postgres://postgres:password@localhost:1/none");
 
 // These tests only touch health routes, so auth gets a stand-in that never talks to Keycloak
 const auth = createFakeAuth().options;
+const appOptions = {
+  auth,
+  bankAccounts: createFakeBankAccounts().repository,
+  requireAuth: createRequireAuth(auth.sessions),
+};
 
 function listen(server: Server) {
   const { port } = server.address() as AddressInfo;
@@ -28,8 +35,8 @@ describe("GET /api/health/ready (real database)", () => {
   let brokenServer: Server;
 
   before(() => {
-    healthyServer = createApp({ db, auth }).listen(0);
-    brokenServer = createApp({ db: unreachableDb, auth }).listen(0);
+    healthyServer = createApp({ db, ...appOptions }).listen(0);
+    brokenServer = createApp({ db: unreachableDb, ...appOptions }).listen(0);
   });
 
   after(async () => {
