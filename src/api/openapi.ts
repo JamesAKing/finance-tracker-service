@@ -168,8 +168,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Get one of the signed-in user's bank accounts */
-        get: operations["getBankAccount"];
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
@@ -613,31 +612,6 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    getBankAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                bankAccountId: components["parameters"]["BankAccountId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The bank account */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BankAccount"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
         };
     };
     updateBankAccount: {
