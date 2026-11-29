@@ -93,7 +93,7 @@ describe("GET /api/bank-accounts", () => {
     assert.equal(fake.forUser.mock.callCount(), 0);
   });
 
-  it("lists the signed-in user's active bank accounts by default", async () => {
+  it("lists all of the signed-in user's bank accounts by default", async () => {
     const res = await fetch(baseUrl, { headers: signedIn });
 
     assert.equal(res.status, 200);
@@ -107,14 +107,16 @@ describe("GET /api/bank-accounts", () => {
       },
     ]);
     assert.deepEqual(fake.forUser.mock.calls[0]?.arguments, ["user-1"]);
-    assert.deepEqual(fake.list.mock.calls[0]?.arguments, ["active"]);
+    assert.deepEqual(fake.list.mock.calls[0]?.arguments, [undefined]);
   });
 
-  it("passes the archived filter through", async () => {
-    await fetch(`${baseUrl}?status=archived`, { headers: signedIn });
+  for (const status of ["active", "archived"]) {
+    it(`passes the ${status} filter through`, async () => {
+      await fetch(`${baseUrl}?status=${status}`, { headers: signedIn });
 
-    assert.deepEqual(fake.list.mock.calls[0]?.arguments, ["archived"]);
-  });
+      assert.deepEqual(fake.list.mock.calls[0]?.arguments, [status]);
+    });
+  }
 });
 
 describe("POST /api/bank-accounts", () => {

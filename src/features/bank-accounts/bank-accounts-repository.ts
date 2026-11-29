@@ -60,12 +60,16 @@ export function createBankAccountRepository(db: Database) {
       }
 
       return {
-        async list(status: BankAccountStatus) {
+        async list(status?: BankAccountStatus) {
           return await db
             .select()
             .from(bankAccounts)
-            .where(and(ownedByUser, hasStatus(status)))
-            .orderBy(asc(bankAccounts.createdAt), asc(bankAccounts.id));
+            .where(and(ownedByUser, status && hasStatus(status)))
+            .orderBy(
+              asc(isNotNull(bankAccounts.archivedAt)),
+              asc(bankAccounts.createdAt),
+              asc(bankAccounts.id),
+            );
         },
 
         async create(name: string) {

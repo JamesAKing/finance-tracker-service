@@ -47,7 +47,7 @@ export function createBankAccountsRouter({ requireAuth, bankAccounts }: BankAcco
   router.get(
     "/",
     async (req: ApiRequest<"listBankAccounts">, res: ApiResponse<"listBankAccounts">) => {
-      const rows = await forCurrentUser(res).list(req.query.status ?? "active");
+      const rows = await forCurrentUser(res).list(req.query.status);
 
       res.json(rows.map(toBankAccount));
     },

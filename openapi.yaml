@@ -189,13 +189,13 @@ paths:
         - name: status
           in: query
           required: false
+          description: Only return bank accounts with this status. Leave it out to return all of them
           schema:
             type: string
             enum: [active, archived]
-            default: active
       responses:
         "200":
-          description: The user's bank accounts with the given status, oldest first
+          description: The user's bank accounts. Active ones come first, then archived ones, each oldest first
           content:
             application/json:
               schema:

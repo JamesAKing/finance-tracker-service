@@ -96,6 +96,18 @@ describe("bank account repository (real database)", () => {
     assert.equal((await fieldsOf(id)).length, 1);
   });
 
+  it("lists active bank accounts first, then archived ones, each oldest first", async () => {
+    const first = await owner.create("First");
+    const second = await owner.create("Second");
+    const third = await owner.create("Third");
+    await owner.archive(first);
+    const created = new Set([first, second, third]);
+
+    const ids = (await owner.list()).map((row) => row.id).filter((id) => created.has(id));
+
+    assert.deepEqual(ids, [second, third, first]);
+  });
+
   it("returns not found for an ID that does not exist", async () => {
     assert.equal(await owner.rename(randomUUID(), "Nothing"), false);
     assert.equal(await owner.changes(randomUUID()), undefined);
