@@ -5,19 +5,26 @@ import { after, before, beforeEach, describe, it, mock } from "node:test";
 import createApp from "./app.ts";
 import type { Database } from "./db/db.ts";
 import { createFakeAuth } from "./features/auth/auth.fake.ts";
+import { createRequireAuth } from "./features/auth/require-auth.ts";
+import { createFakeBankAccounts } from "./features/bank-accounts/bank-accounts.fake.ts";
 import { CSRF_COOKIE } from "./middleware/require-csrf.ts";
 
 const execute = mock.fn(async () => []);
 const db = { execute } as unknown as Database;
 
 const auth = createFakeAuth().options;
+const appOptions = {
+  auth,
+  bankAccounts: createFakeBankAccounts().repository,
+  requireAuth: createRequireAuth(auth.sessions),
+};
 
 describe("health endpoints", () => {
   let server: Server;
   let baseUrl: string;
 
   before(() => {
-    server = createApp({ db, auth }).listen(0);
+    server = createApp({ db, ...appOptions }).listen(0);
     const { port } = server.address() as AddressInfo;
     baseUrl = `http://localhost:${port}`;
   });
@@ -68,7 +75,7 @@ describe("API contract", () => {
   let baseUrl: string;
 
   before(() => {
-    server = createApp({ db, auth }).listen(0);
+    server = createApp({ db, ...appOptions }).listen(0);
     const { port } = server.address() as AddressInfo;
     baseUrl = `http://localhost:${port}`;
   });

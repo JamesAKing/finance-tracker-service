@@ -2,8 +2,10 @@ import createApp from "./app.ts";
 import { type Config, loadConfig } from "./config.ts";
 import { createDb, verifyConnection } from "./db/db.ts";
 import { createCodeExchange, discoverOidc, type OidcClient } from "./features/auth/oidc.ts";
+import { createRequireAuth } from "./features/auth/require-auth.ts";
 import { createSessionRepository } from "./features/auth/session-repository.ts";
 import { createUserRepository } from "./features/auth/user-repository.ts";
+import { createBankAccountRepository } from "./features/bank-accounts/bank-accounts-repository.ts";
 
 let config: Config;
 try {
@@ -31,19 +33,23 @@ try {
 }
 console.log(`OIDC issuer discovered at ${config.oidc.issuerUrl}`);
 
+const sessions = createSessionRepository(db, {
+  maxLifespanSeconds: config.session.maxLifespanSeconds,
+  idleTimeoutSeconds: config.session.idleTimeoutSeconds,
+});
+
 const app = createApp({
   db,
   auth: {
     oidc,
     exchangeCode: createCodeExchange(oidc),
     users: createUserRepository(db),
-    sessions: createSessionRepository(db, {
-      maxLifespanSeconds: config.session.maxLifespanSeconds,
-      idleTimeoutSeconds: config.session.idleTimeoutSeconds,
-    }),
+    sessions,
     callbackUrl: new URL("/api/auth/callback", config.webOrigin).href,
     webOrigin: config.webOrigin,
   },
+  bankAccounts: createBankAccountRepository(db),
+  requireAuth: createRequireAuth(sessions),
 });
 
 const server = app.listen(config.port, () => {
