@@ -59,7 +59,7 @@
       "oxfmt --no-error-on-unmatched-pattern"
     ]
   },
-  "engines-strict": {
-    "node": ">=24"
+  "engines": {
+    "node": ">=26"
   }
 }
