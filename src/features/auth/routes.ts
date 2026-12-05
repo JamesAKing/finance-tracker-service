@@ -6,6 +6,7 @@ import { z } from "zod";
 import { HttpError } from "../../api-contract.ts";
 import type { ApiRequest, ApiResponse } from "../../api/handlers.ts";
 import { CSRF_COOKIE, csrfCookieOptions } from "../../middleware/require-csrf.ts";
+import type { LogoutTokenVerifier } from "./logout-token.ts";
 import type { AuthFlow, CodeExchange, OidcClient } from "./oidc.ts";
 import { createRequireAuth, currentUser, SESSION_COOKIE } from "./require-auth.ts";
 import type { SessionRepository } from "./session-repository.ts";
@@ -14,12 +15,12 @@ import type { UserRepository } from "./user-repository.ts";
 export const AUTH_FLOW_COOKIE = "auth_flow";
 const AUTH_FLOW_MAX_AGE_MS = 10 * 60 * 1000;
 
-export type LoginRateLimit = {
+export type RateLimit = {
   windowMs: number;
   limit: number;
 };
 
-export const DEFAULT_LOGIN_RATE_LIMIT: LoginRateLimit = {
+export const DEFAULT_LOGIN_RATE_LIMIT: RateLimit = {
   windowMs: 15 * 60 * 1000,
   limit: 30,
 };
@@ -37,10 +38,12 @@ export type AuthRouterOptions = {
   sessions: SessionRepository;
   callbackUrl: string;
   webOrigin: string;
-  loginRateLimit?: LoginRateLimit;
+  verifyLogoutToken: LogoutTokenVerifier;
+  loginRateLimit?: RateLimit;
+  backchannelLogoutRateLimit?: RateLimit;
 };
 
-function createLoginRateLimiter({ windowMs, limit }: LoginRateLimit) {
+function createLoginRateLimiter({ windowMs, limit }: RateLimit) {
   return rateLimit({
     windowMs,
     limit,

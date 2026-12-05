@@ -73,6 +73,15 @@ export function createSessionRepository(
 
       return row?.idToken;
     },
+
+    async endByAuthSessionId(authSessionId: string) {
+      const ended = await db
+        .delete(sessions)
+        .where(eq(sessions.authSessionId, authSessionId))
+        .returning({ id: sessions.id });
+
+      return ended.length;
+    },
   };
 }
 

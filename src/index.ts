@@ -1,6 +1,7 @@
 import createApp from "./app.ts";
 import { type Config, loadConfig } from "./config.ts";
 import { createDb, verifyConnection } from "./db/db.ts";
+import { createLogoutTokenVerifier } from "./features/auth/logout-token.ts";
 import { createCodeExchange, discoverOidc, type OidcClient } from "./features/auth/oidc.ts";
 import { createRequireAuth } from "./features/auth/require-auth.ts";
 import { createSessionRepository } from "./features/auth/session-repository.ts";
@@ -47,6 +48,7 @@ const app = createApp({
     sessions,
     callbackUrl: new URL("/api/auth/callback", config.webOrigin).href,
     webOrigin: config.webOrigin,
+    verifyLogoutToken: createLogoutTokenVerifier(oidc, config.oidc.internalUrl),
   },
   bankAccounts: createBankAccountRepository(db),
   requireAuth: createRequireAuth(sessions),

@@ -3,6 +3,11 @@ import { sql } from "drizzle-orm";
 import express, { type RequestHandler } from "express";
 import { enforceApiContract, problemHandlers } from "./api-contract.ts";
 import type { Database } from "./db/db.ts";
+import {
+  BACKCHANNEL_LOGOUT_PATH,
+  createBackchannelLogoutHandler,
+  createBackchannelLogoutRateLimiter,
+} from "./features/auth/backchannel-logout.ts";
 import { type AuthRouterOptions, createAuthRouter } from "./features/auth/routes.ts";
 import type { BankAccountRepository } from "./features/bank-accounts/bank-accounts-repository.ts";
 import { createBankAccountsRouter } from "./features/bank-accounts/routes.ts";
@@ -33,7 +38,13 @@ export default function createApp({
   app.use(cookieParser());
   app.use(express.json());
   app.use("/api/auth/logout", express.urlencoded({ extended: false }));
+  app.use(BACKCHANNEL_LOGOUT_PATH, express.urlencoded({ extended: false }));
   app.use(enforceApiContract());
+  app.post(
+    BACKCHANNEL_LOGOUT_PATH,
+    createBackchannelLogoutRateLimiter(auth),
+    createBackchannelLogoutHandler(auth),
+  );
   app.use(requireCsrf);
 
   app.get("/api/health", (_req, res) => {

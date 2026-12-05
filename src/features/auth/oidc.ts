@@ -18,15 +18,18 @@ export type LoginResult = {
 
 export type CodeExchange = (currentUrl: URL, flow: AuthFlow) => Promise<LoginResult>;
 
+export function toInternalUrl(url: string | URL, issuer: URL, internal: URL) {
+  const target = new URL(url);
+  if (target.origin === issuer.origin) {
+    target.protocol = internal.protocol;
+    target.host = internal.host;
+  }
+  return target;
+}
+
 function routeIssuerTo(issuer: URL, internal: URL): client.CustomFetch {
-  return (url, options) => {
-    const target = new URL(url);
-    if (target.origin === issuer.origin) {
-      target.protocol = internal.protocol;
-      target.host = internal.host;
-    }
-    return fetch(target, { ...options, body: options.body ?? null });
-  };
+  return (url, options) =>
+    fetch(toInternalUrl(url, issuer, internal), { ...options, body: options.body ?? null });
 }
 
 export async function discoverOidc({

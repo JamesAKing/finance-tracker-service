@@ -1,5 +1,6 @@
 import { mock } from "node:test";
 import * as client from "openid-client";
+import { InvalidLogoutTokenError, type LogoutTokenVerifier } from "./logout-token.ts";
 import type { CodeExchange, LoginResult } from "./oidc.ts";
 import type { AuthRouterOptions } from "./routes.ts";
 import type { SessionRepository } from "./session-repository.ts";
@@ -16,6 +17,7 @@ export const FAKE_LOGIN: LoginResult = {
 };
 
 export const ACTIVE_SESSION_TOKEN = "active-session-token";
+export const VALID_LOGOUT_TOKEN = "valid-logout-token";
 
 export function createFakeAuth() {
   const exchangeCode = mock.fn<CodeExchange>(async () => FAKE_LOGIN);
@@ -33,6 +35,13 @@ export function createFakeAuth() {
       ? { userId: "user-1", email: FAKE_LOGIN.identity.email }
       : undefined,
   );
+  const endSessionsByAuthSessionId = mock.fn<SessionRepository["endByAuthSessionId"]>(
+    async (authSessionId) => (authSessionId === FAKE_LOGIN.authSessionId ? 1 : 0),
+  );
+  const verifyLogoutToken = mock.fn<LogoutTokenVerifier>(async (token) => {
+    if (token !== VALID_LOGOUT_TOKEN) throw new InvalidLogoutTokenError("bad signature");
+    return { authSessionId: FAKE_LOGIN.authSessionId ?? "" };
+  });
 
   const options: AuthRouterOptions = {
     oidc: new client.Configuration(
@@ -51,13 +60,17 @@ export function createFakeAuth() {
       delete: deleteSession,
       end: endSession,
       findActive: findActiveSession,
+      endByAuthSessionId: endSessionsByAuthSessionId,
     },
     callbackUrl: "http://localhost:5173/api/auth/callback",
     webOrigin: "http://localhost:5173",
+    verifyLogoutToken,
   };
 
   return {
     options,
+    endSessionsByAuthSessionId,
+    verifyLogoutToken,
     exchangeCode,
     upsertUser,
     createSession,

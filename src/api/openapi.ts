@@ -118,6 +118,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/backchannel-logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End app sessions when Keycloak ends a session
+         * @description Called by Keycloak, server to server, not by the browser (OIDC Back-Channel Logout 1.0). Keycloak sends a signed logout token when one of its sessions ends. The service checks it and ends every app session for that Keycloak session (`sid`). There is no cookie or CSRF token. The token's signature is what proves the call came from Keycloak. Safe to call again, so a repeated token changes nothing.
+         */
+        post: operations["backchannelLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/csrf": {
         parameters: {
             query?: never;
@@ -354,6 +374,24 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Too many back-channel logout requests from this address, more than 120 in a minute. Set high, so Keycloak's own calls never reach it. Retry after the number of seconds in `Retry-After` */
+        TooManyBackchannelLogouts: {
+            headers: {
+                /** @description Seconds until the limit resets */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Too Many Requests",
+                 *       "status": 429,
+                 *       "detail": "Too many back-channel logout requests. Try again later."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Too many login requests from this address. Login and callback share one limit of 30 requests in 15 minutes. Retry after the number of seconds in `Retry-After` */
         TooManyLoginAttempts: {
             headers: {
@@ -561,6 +599,33 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    backchannelLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    /** @description The logout token, a JWT signed by Keycloak */
+                    logout_token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The token was valid. Any matching app sessions are ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyBackchannelLogouts"];
         };
     };
     getCsrfToken: {

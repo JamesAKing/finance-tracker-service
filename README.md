@@ -144,6 +144,37 @@ All GitHub Actions are pinned to a commit SHA, so a changed tag can't change wha
 Dependabot (`.github/dependabot.yml`) opens weekly PRs to update npm packages, base images
 and actions.
 
+## Sessions and logout
+
+Login uses Keycloak (OIDC code flow with PKCE). After the callback, the service keeps its own
+session: a row in `sessions` and the `__Host-session` cookie. Every protected request checks
+that row. The row also stores Keycloak's session ID (`sid`) as `auth_session_id`.
+
+A session ends in three ways:
+
+- **The user logs out in the app.** `POST /api/auth/logout` deletes the row, then sends the
+  browser to Keycloak to end its session too.
+- **Keycloak ends its session** (an admin signs the user out, the user is disabled, or the SSO
+  session times out). Keycloak POSTs a signed logout token to `/api/auth/backchannel-logout`
+  (OIDC Back-Channel Logout). The service checks the token, then deletes every row with that
+  `sid`. The next request from that browser gets a 401.
+- **It times out**: 30 minutes idle or 10 hours in total (see `.env.example`).
+
+`/api/auth/backchannel-logout` is called by Keycloak, not by a browser. So it has no cookie and
+no CSRF token, and it runs before `requireCsrf`. The token's signature is what proves the call
+came from Keycloak. `src/features/auth/logout-token.ts` checks:
+
+- the signature, against Keycloak's public keys (JWKS);
+- the issuer and audience (this client);
+- that it was issued in the last 5 minutes;
+- that it has the back-channel logout event;
+- that it has a `sid`;
+- that it has no `nonce`, which would make it an ID token.
+
+A bad token gets a 400, and no session ends. A repeat is safe: it just ends nothing. Keycloak
+does not retry, so if the service is down, the session lasts until its own timeout. The
+identity repo sets the URL Keycloak calls (`BACKCHANNEL_LOGOUT_URL`).
+
 ## API contract
 
 `openapi.yaml` is the hand-written source of truth for the API. Every request and response
