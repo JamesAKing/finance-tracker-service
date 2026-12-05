@@ -362,6 +362,16 @@ Two details that matter:
 If the table holds a user's data, also enable row level security, add a policy like the ones
 above, and query it through `withUser`.
 
+### Default categories
+
+`default_categories` holds the system default categories, in `sort_order`. The list is in
+changeset 009. When a user signs in for the first time, `createUserRepository().upsert`
+creates the user and copies the defaults to them, in the same transaction. A user never exists
+without their categories. After that, a default category is the same as one the user made.
+
+Changing `default_categories` only affects new users. Changeset 009 also gave the defaults to
+users who already existed.
+
 ### Reset the database
 
 This deletes all local data and starts from scratch:
@@ -387,9 +397,10 @@ It needs Keycloak and the service running (`npm run dev`). It then:
 
 It is safe to run again. It only creates or changes what is missing.
 
-| Data          | API used                                                                 |
-| ------------- | ------------------------------------------------------------------------ |
-| Bank accounts | `POST /bank-accounts`, `POST /bank-accounts/{id}/archive` (one archived) |
+| Data          | API used                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| Bank accounts | `POST /bank-accounts`, `POST /bank-accounts/{id}/archive` (one archived)                           |
+| Categories    | `POST /categories`, `POST /categories/{id}/archive` (one archived). The defaults come from sign-in |
 
 When a feature adds data, add a section to `scripts/seed/` and a row here. Use `api.create`
 for creates: it sends a new `Idempotency-Key` and returns the new ID from `Location`.
