@@ -3,6 +3,7 @@ import { SESSION_COOKIE } from "../../src/features/auth/require-auth.ts";
 export type ApiClient = {
   get<T>(path: string): Promise<T>;
   send(method: "POST" | "PATCH", path: string, body?: unknown): Promise<Response>;
+  signOut(): Promise<void>;
 };
 
 type Credentials = {
@@ -140,6 +141,15 @@ function createApiClient(jar: CookieJar, apiUrl: string, csrfToken: string): Api
       if (!res.ok)
         throw new Error(`${method} ${path} failed with ${res.status}: ${await res.text()}`);
       return res;
+    },
+
+    async signOut() {
+      const url = new URL("/api/auth/logout", apiUrl).href;
+      const res = await fetchWithCookies(jar, url, {
+        method: "POST",
+        headers: { "x-csrf-token": csrfToken },
+      });
+      redirectTarget(res, url);
     },
   };
 }

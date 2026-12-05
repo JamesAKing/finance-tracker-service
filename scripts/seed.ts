@@ -13,9 +13,13 @@ try {
   const api = await signIn(apiUrl, user);
   console.log(`Signed in to ${apiUrl} as ${user.email}`);
 
-  for (const section of sections) {
-    console.log(`\n${section.name}`);
-    for (const line of await section.seed(api)) console.log(`  ${line}`);
+  try {
+    for (const section of sections) {
+      console.log(`\n${section.name}`);
+      for (const line of await section.seed(api)) console.log(`  ${line}`);
+    }
+  } finally {
+    await api.signOut();
   }
 } catch (error) {
   console.error(`Seed failed: ${(error as Error).message}`);
