@@ -374,6 +374,24 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Too many back-channel logout requests from this address, more than 120 in a minute. Set high, so Keycloak's own calls never reach it. Retry after the number of seconds in `Retry-After` */
+        TooManyBackchannelLogouts: {
+            headers: {
+                /** @description Seconds until the limit resets */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Too Many Requests",
+                 *       "status": 429,
+                 *       "detail": "Too many back-channel logout requests. Try again later."
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Too many login requests from this address. Login and callback share one limit of 30 requests in 15 minutes. Retry after the number of seconds in `Retry-After` */
         TooManyLoginAttempts: {
             headers: {
@@ -607,6 +625,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyBackchannelLogouts"];
         };
     };
     getCsrfToken: {

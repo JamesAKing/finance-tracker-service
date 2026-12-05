@@ -188,6 +188,8 @@ paths:
           description: The token was valid. Any matching app sessions are ended
         "400":
           $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyBackchannelLogouts"
 
   /auth/csrf:
     get:
@@ -536,6 +538,25 @@ components:
             title: Forbidden
             status: 403
             detail: Invalid CSRF token
+
+    TooManyBackchannelLogouts:
+      description:
+        Too many back-channel logout requests from this address, more than 120 in a minute. Set
+        high, so Keycloak's own calls never reach it. Retry after the number of seconds in
+        `Retry-After`
+      headers:
+        Retry-After:
+          description: Seconds until the limit resets
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Too Many Requests
+            status: 429
+            detail: Too many back-channel logout requests. Try again later.
 
     TooManyLoginAttempts:
       description:

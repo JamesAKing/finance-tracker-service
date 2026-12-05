@@ -15,12 +15,12 @@ import type { UserRepository } from "./user-repository.ts";
 export const AUTH_FLOW_COOKIE = "auth_flow";
 const AUTH_FLOW_MAX_AGE_MS = 10 * 60 * 1000;
 
-export type LoginRateLimit = {
+export type RateLimit = {
   windowMs: number;
   limit: number;
 };
 
-export const DEFAULT_LOGIN_RATE_LIMIT: LoginRateLimit = {
+export const DEFAULT_LOGIN_RATE_LIMIT: RateLimit = {
   windowMs: 15 * 60 * 1000,
   limit: 30,
 };
@@ -39,10 +39,11 @@ export type AuthRouterOptions = {
   callbackUrl: string;
   webOrigin: string;
   verifyLogoutToken: LogoutTokenVerifier;
-  loginRateLimit?: LoginRateLimit;
+  loginRateLimit?: RateLimit;
+  backchannelLogoutRateLimit?: RateLimit;
 };
 
-function createLoginRateLimiter({ windowMs, limit }: LoginRateLimit) {
+function createLoginRateLimiter({ windowMs, limit }: RateLimit) {
   return rateLimit({
     windowMs,
     limit,

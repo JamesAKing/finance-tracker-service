@@ -6,6 +6,7 @@ import type { Database } from "./db/db.ts";
 import {
   BACKCHANNEL_LOGOUT_PATH,
   createBackchannelLogoutHandler,
+  createBackchannelLogoutRateLimiter,
 } from "./features/auth/backchannel-logout.ts";
 import { type AuthRouterOptions, createAuthRouter } from "./features/auth/routes.ts";
 import type { BankAccountRepository } from "./features/bank-accounts/bank-accounts-repository.ts";
@@ -39,7 +40,11 @@ export default function createApp({
   app.use("/api/auth/logout", express.urlencoded({ extended: false }));
   app.use(BACKCHANNEL_LOGOUT_PATH, express.urlencoded({ extended: false }));
   app.use(enforceApiContract());
-  app.post(BACKCHANNEL_LOGOUT_PATH, createBackchannelLogoutHandler(auth));
+  app.post(
+    BACKCHANNEL_LOGOUT_PATH,
+    createBackchannelLogoutRateLimiter(auth),
+    createBackchannelLogoutHandler(auth),
+  );
   app.use(requireCsrf);
 
   app.get("/api/health", (_req, res) => {

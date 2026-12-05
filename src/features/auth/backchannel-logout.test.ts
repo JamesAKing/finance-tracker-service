@@ -83,3 +83,36 @@ describe("POST /api/auth/backchannel-logout", () => {
     assert.equal(res.status, 403);
   });
 });
+
+describe("POST /api/auth/backchannel-logout rate limit", () => {
+  it("answers 429 once the limit is used up", async () => {
+    const limited = createFakeAuth();
+    const app = createApp({
+      db: {} as Database,
+      auth: { ...limited.options, backchannelLogoutRateLimit: { windowMs: 60_000, limit: 2 } },
+      bankAccounts: createFakeBankAccounts().repository,
+      requireAuth: createRequireAuth(limited.options.sessions),
+    });
+    const limitedServer = app.listen(0);
+    const { port } = limitedServer.address() as AddressInfo;
+    const post = () =>
+      fetch(`http://localhost:${port}/api/auth/backchannel-logout`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ logout_token: VALID_LOGOUT_TOKEN }),
+      });
+
+    try {
+      assert.equal((await post()).status, 200);
+      assert.equal((await post()).status, 200);
+
+      const res = await post();
+
+      assert.equal(res.status, 429);
+      assert.ok(Number(res.headers.get("retry-after")) > 0);
+      assert.equal(limited.endSessionsByAuthSessionId.mock.callCount(), 2);
+    } finally {
+      limitedServer.close();
+    }
+  });
+});
