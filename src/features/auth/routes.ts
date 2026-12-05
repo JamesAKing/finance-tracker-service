@@ -6,6 +6,7 @@ import { z } from "zod";
 import { HttpError } from "../../api-contract.ts";
 import type { ApiRequest, ApiResponse } from "../../api/handlers.ts";
 import { CSRF_COOKIE, csrfCookieOptions } from "../../middleware/require-csrf.ts";
+import type { LogoutTokenVerifier } from "./logout-token.ts";
 import type { AuthFlow, CodeExchange, OidcClient } from "./oidc.ts";
 import { createRequireAuth, currentUser, SESSION_COOKIE } from "./require-auth.ts";
 import type { SessionRepository } from "./session-repository.ts";
@@ -37,6 +38,7 @@ export type AuthRouterOptions = {
   sessions: SessionRepository;
   callbackUrl: string;
   webOrigin: string;
+  verifyLogoutToken: LogoutTokenVerifier;
   loginRateLimit?: LoginRateLimit;
 };
 

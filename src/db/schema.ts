@@ -50,6 +50,7 @@ export const sessions = pgTable("sessions", {
 		foreignColumns: [users.id],
 		name: "sessions_user_id_fkey"
 	}).onDelete("cascade"),
+	index("sessions_auth_session_id_idx").using("btree", table.authSessionId.asc().nullsLast()),
 	index("sessions_user_id_idx").using("btree", table.userId.asc().nullsLast()),
 	unique("sessions_token_hash_key").on(table.tokenHash),]);
 

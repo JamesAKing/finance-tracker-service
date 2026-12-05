@@ -118,6 +118,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/backchannel-logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End app sessions when Keycloak ends a session
+         * @description Called by Keycloak, server to server, not by the browser (OIDC Back-Channel Logout 1.0). Keycloak sends a signed logout token when one of its sessions ends. The service checks it and ends every app session for that Keycloak session (`sid`). There is no cookie or CSRF token. The token's signature is what proves the call came from Keycloak. Safe to call again, so a repeated token changes nothing.
+         */
+        post: operations["backchannelLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/csrf": {
         parameters: {
             query?: never;
@@ -561,6 +581,32 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    backchannelLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    /** @description The logout token, a JWT signed by Keycloak */
+                    logout_token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The token was valid. Any matching app sessions are ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
         };
     };
     getCsrfToken: {

@@ -130,6 +130,33 @@ describe("session repository (real database)", () => {
     });
   });
 
+  describe("endByAuthSessionId", () => {
+    it("deletes every session for that Keycloak session and leaves others alone", async () => {
+      const userId = await userRepository.upsert({
+        issuer,
+        subject: "sub-backchannel",
+        email: "b@example.test",
+      });
+      const sid = randomUUID();
+      await sessionRepository.create({ userId, authSessionId: sid, idToken: "id-token-1" });
+      await sessionRepository.create({ userId, authSessionId: sid, idToken: "id-token-2" });
+      await sessionRepository.create({ userId, authSessionId: randomUUID(), idToken: "other" });
+
+      const ended = await sessionRepository.endByAuthSessionId(sid);
+
+      assert.equal(ended, 2);
+      const rows = await db.select().from(sessions).where(eq(sessions.userId, userId));
+      assert.deepEqual(
+        rows.map((row) => row.idToken),
+        ["other"],
+      );
+    });
+
+    it("ends nothing when no session matches, and does not fail", async () => {
+      assert.equal(await sessionRepository.endByAuthSessionId(randomUUID()), 0);
+    });
+  });
+
   describe("findActive", () => {
     async function createSessionFor(subject: string) {
       const userId = await userRepository.upsert({

@@ -159,6 +159,36 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /auth/backchannel-logout:
+    post:
+      operationId: backchannelLogout
+      summary: End app sessions when Keycloak ends a session
+      description:
+        Called by Keycloak, server to server, not by the browser (OIDC Back-Channel Logout 1.0).
+        Keycloak sends a signed logout token when one of its sessions ends. The service checks it
+        and ends every app session for that Keycloak session (`sid`). There is no cookie or CSRF
+        token. The token's signature is what proves the call came from Keycloak. Safe to call
+        again, so a repeated token changes nothing.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [logout_token]
+              properties:
+                logout_token:
+                  type: string
+                  minLength: 1
+                  description: The logout token, a JWT signed by Keycloak
+      responses:
+        "200":
+          description: The token was valid. Any matching app sessions are ended
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
   /auth/csrf:
     get:
       operationId: getCsrfToken
