@@ -22,7 +22,9 @@ Express 5 + TypeScript API, backed by Postgres. Schema changes are managed with 
    ```
 
    The `POSTGRES_*` values are used to create the database the first time it starts, so
-   `DATABASE_URL` must use the same user, password and database name.
+   `DATABASE_OWNER_URL` must use the same user, password and database name. `DATABASE_URL`
+   uses the `finance_tracker_app` role with `APP_DB_PASSWORD` (see
+   [Row level security](#row-level-security)).
 
    `OIDC_CLIENT_SECRET` and `WEB_ORIGIN` must match `API_CLIENT_SECRET` and `WEB_ORIGIN`
    in the identity repo's `.env`.
@@ -78,7 +80,8 @@ Stop `npm run dev` first: both use port 3000.
 Inside the container, three values differ from `.env` (set in `docker-compose.yml`):
 
 - `DATABASE_URL` points at `finance-tracker-service-db:5432`, the database's name and
-  port on the Docker network, not `localhost:5434`.
+  port on the Docker network, not `localhost:5434`. It still uses the `finance_tracker_app`
+  role.
 - `OIDC_INTERNAL_URL` is `http://keycloak:8080`. The issuer stays
   `http://localhost:8080/...` because that is what the browser uses and what ID tokens
   contain, but inside a container `localhost` is the container itself. The service sends
@@ -279,8 +282,52 @@ need a running database. Any hand edits to them are overwritten on the next
 `drizzle-kit pull` also writes a timestamped migration folder under `src/db/`. It is
 git-ignored, because Liquibase owns migrations.
 
-`drizzle.config.ts` loads `.env` when it exists, and otherwise uses `DATABASE_URL` from
-the environment, so the same command works locally and in CI.
+`drizzle.config.ts` loads `.env` when it exists, and otherwise uses `DATABASE_OWNER_URL`
+from the environment, so the same command works locally and in CI.
+
+### Row level security
+
+Two Postgres roles, so the database itself keeps each user to their own rows:
+
+| Role                                          | Used by                                               | Row level security          |
+| --------------------------------------------- | ----------------------------------------------------- | --------------------------- |
+| Owner (`POSTGRES_USER`, `DATABASE_OWNER_URL`) | Liquibase, `drizzle-kit pull`, integration test setup | Skipped: it owns the tables |
+| `finance_tracker_app` (`DATABASE_URL`)        | The service                                           | Applies                     |
+
+- Changeset 007 creates `finance_tracker_app` and grants it only what the service needs.
+  It has no `DELETE` on `users`, `bank_accounts` or `bank_account_changes`. Liquibase sets
+  the role's password from `APP_DB_PASSWORD` on every run, and fails if it is not set. The
+  migration user needs `CREATEROLE` to create the role.
+- `bank_accounts` and `bank_account_changes` have row level security on. Their policies
+  allow a row only when it belongs to the user in the `app.user_id` setting:
+  `user_id = NULLIF(current_setting('app.user_id', true), '')::uuid`. A change belongs to
+  the user who owns its bank account.
+- `withUser(db, userId, work)` in `src/db/with-user.ts` opens a transaction, sets
+  `app.user_id` for that transaction only, then runs `work(tx)`. Every bank account query goes
+  through it. Outside `withUser`, the setting is empty, so the policies match no rows.
+- The repositories still filter by `user_id` too. The app check and the database check are
+  two separate layers.
+- At startup, the service checks its role. It refuses to start as a superuser, a role with
+  `BYPASSRLS`, or the table owner, because all of those skip row level security silently.
+
+Two details that matter:
+
+- **Transaction-local setting.** `set_config(..., true)` ends with the transaction. On a
+  pooled connection, a session-wide setting would carry one user's ID into the next request.
+- **`NULLIF(..., '')`.** Once a connection has used `app.user_id`, Postgres returns `''`, not
+  `NULL`, after the transaction ends. Without `NULLIF`, `''::uuid` would raise an error,
+  instead of matching no rows.
+
+`src/db/row-level-security.integration.ts` proves it, as the app role:
+
+- A query with no owner filter, inside `withUser`, only sees that user's rows. Outside
+  `withUser`, it sees none.
+- Writes to another user's rows are refused.
+- The setting does not carry over on a reused connection.
+
+**New tables:** in the same changeset, grant `finance_tracker_app` only the access it needs.
+If the table holds a user's data, also enable row level security, add a policy like the ones
+above, and query it through `withUser`.
 
 ### Reset the database
 

@@ -2,15 +2,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../../db/db.ts";
+import { connectIntegrationDatabases } from "../../db/integration-databases.ts";
 import { users } from "../../db/schema.ts";
 import { createUserRepository } from "../auth/user-repository.ts";
 import { createBankAccountRepository } from "./bank-accounts-repository.ts";
 
-const databaseUrl = process.env.DATABASE_URL;
-assert.ok(databaseUrl, "DATABASE_URL must be set to run integration tests");
-
-const db = createDb(databaseUrl);
+const databases = connectIntegrationDatabases();
+const db = databases.appDb;
 const repository = createBankAccountRepository(db);
 const issuer = `https://idp.example.test/${randomUUID()}`;
 
@@ -34,8 +32,8 @@ before(async () => {
 });
 
 after(async () => {
-  await db.delete(users).where(eq(users.authIssuer, issuer));
-  await db.$client.end();
+  await databases.ownerDb.delete(users).where(eq(users.authIssuer, issuer));
+  await databases.close();
 });
 
 async function fieldsOf(bankAccountId: string) {

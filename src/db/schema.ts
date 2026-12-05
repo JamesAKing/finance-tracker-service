@@ -1,9 +1,9 @@
-import { bytea, pgTable, uuid, customType, text, timestamp, index, foreignKey, primaryKey, unique, check } from "drizzle-orm/pg-core"
+import { bytea, pgTable, uuid, customType, text, timestamp, index, foreignKey, primaryKey, unique, check, pgPolicy } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
 
-export const bankAccountChanges = pgTable("bank_account_changes", {
+export const bankAccountChanges = pgTable.withRLS("bank_account_changes", {
 	id: uuid().defaultRandom().primaryKey(),
 	bankAccountId: uuid("bank_account_id").notNull(),
 	field: text().notNull(),
@@ -17,9 +17,15 @@ export const bankAccountChanges = pgTable("bank_account_changes", {
 		name: "bank_account_changes_bank_account_id_fkey"
 	}).onDelete("cascade"),
 	index("bank_account_changes_bank_account_id_idx").using("btree", table.bankAccountId.asc().nullsLast()),
+
+	pgPolicy("bank_account_changes_owner", { using: sql`(EXISTS ( SELECT 1
+   FROM bank_accounts
+  WHERE ((bank_accounts.id = bank_account_changes.bank_account_id) AND (bank_accounts.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid))))`, withCheck: sql`(EXISTS ( SELECT 1
+   FROM bank_accounts
+  WHERE ((bank_accounts.id = bank_account_changes.bank_account_id) AND (bank_accounts.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid))))` }),
 ]);
 
-export const bankAccounts = pgTable("bank_accounts", {
+export const bankAccounts = pgTable.withRLS("bank_accounts", {
 	id: uuid().defaultRandom().primaryKey(),
 	userId: uuid("user_id").notNull(),
 	name: text().notNull(),
@@ -33,6 +39,8 @@ export const bankAccounts = pgTable("bank_accounts", {
 		name: "bank_accounts_user_id_fkey"
 	}).onDelete("cascade"),
 	index("bank_accounts_user_id_idx").using("btree", table.userId.asc().nullsLast()),
+
+	pgPolicy("bank_accounts_owner", { using: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)`, withCheck: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)` }),
 check("bank_accounts_name_check", sql`(btrim(name) <> ''::text)`),]);
 
 export const sessions = pgTable("sessions", {

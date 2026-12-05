@@ -1,6 +1,6 @@
 import createApp from "./app.ts";
 import { type Config, loadConfig } from "./config.ts";
-import { createDb, verifyConnection } from "./db/db.ts";
+import { createDb, verifyConnection, verifyRowLevelSecurityApplies } from "./db/db.ts";
 import { createLogoutTokenVerifier } from "./features/auth/logout-token.ts";
 import { createCodeExchange, discoverOidc, type OidcClient } from "./features/auth/oidc.ts";
 import { createRequireAuth } from "./features/auth/require-auth.ts";
@@ -20,6 +20,7 @@ const db = createDb(config.databaseUrl);
 
 try {
   await verifyConnection(db, config.databaseUrl);
+  await verifyRowLevelSecurityApplies(db);
 } catch (error) {
   console.error(error);
   process.exit(1);

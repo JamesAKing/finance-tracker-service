@@ -15,7 +15,8 @@ jobs:
       # Skip installing Git hooks on the CI machine
       HUSKY: "0"
       # Matches the defaults in docker-compose.yml (host port 5434)
-      DATABASE_URL: postgres://postgres:password@localhost:5434/finance_tracker
+      DATABASE_URL: postgres://finance_tracker_app:password@localhost:5434/finance_tracker
+      DATABASE_OWNER_URL: postgres://postgres:password@localhost:5434/finance_tracker
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 

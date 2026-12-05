@@ -1,11 +1,10 @@
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Database } from "../../db/db.ts";
 import { bankAccountChanges, bankAccounts } from "../../db/schema.ts";
+import { type Transaction, withUser } from "../../db/with-user.ts";
 
 export type BankAccountStatus = "active" | "archived";
 export type BankAccountChangeField = "created" | "name" | "archived" | "restored";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 type ChangeEntry = {
   field: BankAccountChangeField;
@@ -29,6 +28,7 @@ export function createBankAccountRepository(db: Database) {
       const ownedByUser = eq(bankAccounts.userId, userId);
       const withId = (bankAccountId: string) =>
         and(ownedByUser, eq(bankAccounts.id, bankAccountId));
+      const asUser = <T>(work: (tx: Transaction) => Promise<T>) => withUser(db, userId, work);
 
       async function findForUpdate(tx: Transaction, bankAccountId: string) {
         const [row] = await tx
@@ -40,7 +40,7 @@ export function createBankAccountRepository(db: Database) {
       }
 
       async function setStatus(bankAccountId: string, status: BankAccountStatus) {
-        return await db.transaction(async (tx) => {
+        return await asUser(async (tx) => {
           const row = await findForUpdate(tx, bankAccountId);
           if (!row) return false;
 
@@ -61,19 +61,21 @@ export function createBankAccountRepository(db: Database) {
 
       return {
         async list(status?: BankAccountStatus) {
-          return await db
-            .select()
-            .from(bankAccounts)
-            .where(and(ownedByUser, status && hasStatus(status)))
-            .orderBy(
-              asc(isNotNull(bankAccounts.archivedAt)),
-              asc(bankAccounts.createdAt),
-              asc(bankAccounts.id),
-            );
+          return await asUser((tx) =>
+            tx
+              .select()
+              .from(bankAccounts)
+              .where(and(ownedByUser, status && hasStatus(status)))
+              .orderBy(
+                asc(isNotNull(bankAccounts.archivedAt)),
+                asc(bankAccounts.createdAt),
+                asc(bankAccounts.id),
+              ),
+          );
         },
 
         async create(name: string) {
-          return await db.transaction(async (tx) => {
+          return await asUser(async (tx) => {
             const [row] = await tx
               .insert(bankAccounts)
               .values({ userId, name })
@@ -86,7 +88,7 @@ export function createBankAccountRepository(db: Database) {
         },
 
         async rename(bankAccountId: string, name: string) {
-          return await db.transaction(async (tx) => {
+          return await asUser(async (tx) => {
             const row = await findForUpdate(tx, bankAccountId);
             if (!row) return false;
             if (row.name === name) return true;
@@ -113,17 +115,19 @@ export function createBankAccountRepository(db: Database) {
         },
 
         async changes(bankAccountId: string) {
-          const [owned] = await db
-            .select({ id: bankAccounts.id })
-            .from(bankAccounts)
-            .where(withId(bankAccountId));
-          if (!owned) return undefined;
+          return await asUser(async (tx) => {
+            const [owned] = await tx
+              .select({ id: bankAccounts.id })
+              .from(bankAccounts)
+              .where(withId(bankAccountId));
+            if (!owned) return undefined;
 
-          return await db
-            .select()
-            .from(bankAccountChanges)
-            .where(eq(bankAccountChanges.bankAccountId, bankAccountId))
-            .orderBy(desc(bankAccountChanges.changedAt), desc(bankAccountChanges.id));
+            return await tx
+              .select()
+              .from(bankAccountChanges)
+              .where(eq(bankAccountChanges.bankAccountId, bankAccountId))
+              .orderBy(desc(bankAccountChanges.changedAt), desc(bankAccountChanges.id));
+          });
         },
       };
     },

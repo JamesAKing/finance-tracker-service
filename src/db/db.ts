@@ -24,3 +24,28 @@ export async function verifyConnection(db: Database, url: string) {
   }
   console.log(`Database connected at ${target}`);
 }
+
+type RoleCheck = {
+  role: string;
+  skipsRowLevelSecurity: boolean;
+};
+
+export async function verifyRowLevelSecurityApplies(db: Database) {
+  const { rows } = await db.execute<RoleCheck>(sql`
+    SELECT
+      current_user AS role,
+      rolsuper OR rolbypassrls OR EXISTS (
+        SELECT 1 FROM pg_tables WHERE tablename = 'bank_accounts' AND tableowner = current_user
+      ) AS "skipsRowLevelSecurity"
+    FROM pg_roles
+    WHERE rolname = current_user
+  `);
+
+  const [check] = rows;
+  if (!check || check.skipsRowLevelSecurity) {
+    throw new Error(
+      `The service connects to Postgres as "${check?.role ?? "unknown"}", which skips row level ` +
+        "security. Set DATABASE_URL to the finance_tracker_app role.",
+    );
+  }
+}

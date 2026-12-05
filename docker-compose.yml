@@ -33,6 +33,7 @@ services:
       LIQUIBASE_COMMAND_URL: jdbc:postgresql://finance-tracker-service-db:5432/${POSTGRES_DB:-finance_tracker}
       LIQUIBASE_COMMAND_USERNAME: ${POSTGRES_USER:-postgres}
       LIQUIBASE_COMMAND_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-password}
       LIQUIBASE_COMMAND_CHANGELOG_FILE: db.changelog-master.xml
     command: update
 
@@ -43,7 +44,7 @@ services:
     profiles: ["app"]
     env_file: .env
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@finance-tracker-service-db:5432/${POSTGRES_DB:-finance_tracker}
+      DATABASE_URL: postgres://finance_tracker_app:${APP_DB_PASSWORD:-password}@finance-tracker-service-db:5432/${POSTGRES_DB:-finance_tracker}
       OIDC_INTERNAL_URL: http://keycloak:8080
       TRUST_PROXY_HOPS: 1
     ports:
