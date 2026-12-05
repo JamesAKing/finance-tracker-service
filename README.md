@@ -4,7 +4,7 @@ Express 5 + TypeScript API, backed by Postgres. Schema changes are managed with 
 
 ## Prerequisites
 
-- Node 24+
+- Node 26+
 - Docker (with Docker Compose)
 
 ## Getting started
