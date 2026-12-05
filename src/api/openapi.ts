@@ -567,6 +567,7 @@ export interface operations {
     listBankAccounts: {
         parameters: {
             query?: {
+                /** @description Only return bank accounts with this status. Leave it out to return all of them */
                 status?: "active" | "archived";
             };
             header?: never;
@@ -575,7 +576,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The user's bank accounts with the given status, oldest first */
+            /** @description The user's bank accounts. Active ones come first, then archived ones, each oldest first */
             200: {
                 headers: {
                     [name: string]: unknown;
