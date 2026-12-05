@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, describe, it } from "node:test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { connectIntegrationDatabases } from "../../db/integration-databases.ts";
 import { sessions, users } from "../../db/schema.ts";
+import { createCategoryRepository } from "../categories/categories-repository.ts";
 import { createSessionRepository, hashSessionToken } from "./session-repository.ts";
 import { createUserRepository } from "./user-repository.ts";
 
@@ -23,6 +24,33 @@ after(async () => {
 });
 
 describe("user repository (real database)", () => {
+  it("gives a new user the default categories once, in order", async () => {
+    const identity = { issuer, subject: "sub-defaults", email: "d@example.test" };
+    const userId = await userRepository.upsert(identity);
+    await userRepository.upsert(identity);
+
+    const rows = await createCategoryRepository(db).forUser(userId).list();
+    assert.deepEqual(
+      rows.map((row) => row.name),
+      [
+        "Housing",
+        "Utilities",
+        "Groceries",
+        "Transport",
+        "Insurance",
+        "Subscriptions",
+        "Health",
+        "Entertainment",
+        "Other",
+      ],
+    );
+    const changes = await createCategoryRepository(db).forUser(userId).changes(rows[0]!.id);
+    assert.deepEqual(
+      changes?.map(({ field, newValue }) => ({ field, newValue })),
+      [{ field: "created", newValue: "Housing" }],
+    );
+  });
+
   it("creates a user on first login and reuses them after, refreshing the email", async () => {
     const firstId = await userRepository.upsert({
       issuer,
@@ -36,7 +64,10 @@ describe("user repository (real database)", () => {
     });
 
     assert.equal(secondId, firstId);
-    const rows = await db.select().from(users).where(eq(users.authIssuer, issuer));
+    const rows = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.authIssuer, issuer), eq(users.authSubject, "sub-1")));
     assert.equal(rows.length, 1);
     assert.equal(rows[0]?.email, "new@example.test");
   });

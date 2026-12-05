@@ -17,6 +17,8 @@ tags:
     description: Login through Keycloak and the current session
   - name: bank-accounts
     description: Query and command endpoints for bank accounts
+  - name: categories
+    description: Query and command endpoints for expense categories
 
 paths:
   /health:
@@ -375,6 +377,167 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /categories:
+    get:
+      operationId: listCategories
+      summary: List the signed-in user's categories
+      tags: [categories]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Only return categories with this status. Leave it out to return all of them
+          schema:
+            type: string
+            enum: [active, archived]
+      responses:
+        "200":
+          description: The user's categories. Active ones come first, then archived ones, each oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createCategory
+      summary: Create a category for the signed-in user
+      description:
+        A command. Returns no body. The Location header gives the new category's URL. Safe to
+        retry with the same `Idempotency-Key`. A retry gets the first response and creates
+        nothing new.
+      tags: [categories]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              $ref: "#/components/headers/ResourceLocation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+
+  /categories/{categoryId}:
+    parameters:
+      - $ref: "#/components/parameters/CategoryId"
+    patch:
+      operationId: updateCategory
+      summary: Edit a category
+      description: A command. Changes only the fields sent. Archived categories can be edited too.
+      tags: [categories]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "204":
+          description: Updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /categories/{categoryId}/archive:
+    parameters:
+      - $ref: "#/components/parameters/CategoryId"
+    post:
+      operationId: archiveCategory
+      summary: Archive a category
+      description: A command. Archiving a category that is already archived also returns 204.
+      tags: [categories]
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Archived
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /categories/{categoryId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/CategoryId"
+    post:
+      operationId: restoreCategory
+      summary: Restore an archived category
+      description: A command. Restoring a category that is already active also returns 204.
+      tags: [categories]
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Restored
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /categories/{categoryId}/changes:
+    parameters:
+      - $ref: "#/components/parameters/CategoryId"
+    get:
+      operationId: listCategoryChanges
+      summary: List the changes to a category
+      description: The category's activity history, newest first.
+      tags: [categories]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The changes to the category, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     sessionCookie:
@@ -493,9 +656,69 @@ components:
           type: string
           format: date-time
 
+    Category:
+      type: object
+      additionalProperties: false
+      required: [id, name, archivedAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        archivedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CategoryInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "\\S"
+          description: Must contain at least one character that is not a space
+
+    CategoryChange:
+      type: object
+      additionalProperties: false
+      required: [id, field, oldValue, newValue, changedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        field:
+          type: string
+          enum: [created, name, archived, restored]
+        oldValue:
+          type: [string, "null"]
+        newValue:
+          type: [string, "null"]
+        changedAt:
+          type: string
+          format: date-time
+
   parameters:
     BankAccountId:
       name: bankAccountId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    CategoryId:
+      name: categoryId
       in: path
       required: true
       schema:

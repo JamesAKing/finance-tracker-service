@@ -9,7 +9,7 @@ import { createBankAccountRepository } from "../features/bank-accounts/bank-acco
 import { type Database, verifyRowLevelSecurityApplies } from "./db.ts";
 import { connectIntegrationDatabases } from "./integration-databases.ts";
 import { relations } from "./relations.ts";
-import { bankAccountChanges, bankAccounts, users } from "./schema.ts";
+import { bankAccountChanges, bankAccounts, categories, categoryChanges, users } from "./schema.ts";
 import { withUser } from "./with-user.ts";
 
 const databases = connectIntegrationDatabases();
@@ -63,6 +63,24 @@ describe("row level security (real database, as finance_tracker_app)", () => {
   it("outside withUser, sees no bank accounts or changes at all", async () => {
     assert.deepEqual(await appDb.select().from(bankAccounts), []);
     assert.deepEqual(await appDb.select().from(bankAccountChanges), []);
+  });
+
+  it("inside withUser, a query with no owner filter sees only that user's categories and changes", async () => {
+    const [rows, changes] = await withUser(appDb, userA, async (tx) => [
+      await tx.select().from(categories),
+      await tx.select().from(categoryChanges),
+    ]);
+    const categoryIds = new Set(rows.map((row) => row.id));
+
+    assert.ok(rows.length > 0);
+    assert.ok(rows.every((row) => row.userId === userA));
+    assert.ok(changes.length > 0);
+    assert.ok(changes.every((change) => categoryIds.has(change.categoryId)));
+  });
+
+  it("outside withUser, sees no categories or changes at all", async () => {
+    assert.deepEqual(await appDb.select().from(categories), []);
+    assert.deepEqual(await appDb.select().from(categoryChanges), []);
   });
 
   it("does not carry the user over to the next query on the same connection", async () => {

@@ -1,4 +1,5 @@
 import { seedBankAccounts } from "./seed/bank-accounts.ts";
+import { seedCategories } from "./seed/categories.ts";
 import { signIn } from "./seed/session.ts";
 
 const apiUrl = process.env.SEED_API_URL ?? `http://localhost:${process.env.PORT ?? 3000}`;
@@ -7,7 +8,10 @@ const user = {
   password: process.env.SEED_PASSWORD ?? "password",
 };
 
-const sections = [{ name: "Bank accounts", seed: seedBankAccounts }];
+const sections = [
+  { name: "Bank accounts", seed: seedBankAccounts },
+  { name: "Categories", seed: seedCategories },
+];
 
 try {
   const api = await signIn(apiUrl, user);

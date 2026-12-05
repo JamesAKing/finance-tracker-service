@@ -1,4 +1,4 @@
-import { bytea, pgTable, uuid, customType, text, smallint, timestamp, index, foreignKey, primaryKey, unique, check, pgPolicy } from "drizzle-orm/pg-core"
+import { bytea, pgTable, uuid, text, customType, smallint, timestamp, index, foreignKey, primaryKey, unique, check, pgPolicy } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -42,6 +42,52 @@ export const bankAccounts = pgTable.withRLS("bank_accounts", {
 
 	pgPolicy("bank_accounts_owner", { using: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)`, withCheck: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)` }),
 check("bank_accounts_name_check", sql`(btrim(name) <> ''::text)`),]);
+
+export const categories = pgTable.withRLS("categories", {
+	id: uuid().defaultRandom().primaryKey(),
+	userId: uuid("user_id").notNull(),
+	name: text().notNull(),
+	archivedAt: timestamp("archived_at", { withTimezone: true }),
+	createdAt: timestamp("created_at", { withTimezone: true }).default(sql`now()`).notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	foreignKey({
+		columns: [table.userId],
+		foreignColumns: [users.id],
+		name: "categories_user_id_fkey"
+	}).onDelete("cascade"),
+	index("categories_user_id_idx").using("btree", table.userId.asc().nullsLast()),
+
+	pgPolicy("categories_owner", { using: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)`, withCheck: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)` }),
+check("categories_name_check", sql`(btrim(name) <> ''::text)`),]);
+
+export const categoryChanges = pgTable.withRLS("category_changes", {
+	id: uuid().defaultRandom().primaryKey(),
+	categoryId: uuid("category_id").notNull(),
+	field: text().notNull(),
+	oldValue: text("old_value"),
+	newValue: text("new_value"),
+	changedAt: timestamp("changed_at", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	foreignKey({
+		columns: [table.categoryId],
+		foreignColumns: [categories.id],
+		name: "category_changes_category_id_fkey"
+	}).onDelete("cascade"),
+	index("category_changes_category_id_idx").using("btree", table.categoryId.asc().nullsLast()),
+
+	pgPolicy("category_changes_owner", { using: sql`(EXISTS ( SELECT 1
+   FROM categories
+  WHERE ((categories.id = category_changes.category_id) AND (categories.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid))))`, withCheck: sql`(EXISTS ( SELECT 1
+   FROM categories
+  WHERE ((categories.id = category_changes.category_id) AND (categories.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid))))` }),
+]);
+
+export const defaultCategories = pgTable("default_categories", {
+	name: text().primaryKey(),
+	sortOrder: smallint("sort_order").notNull(),
+}, (table) => [
+	unique("default_categories_sort_order_key").on(table.sortOrder),check("default_categories_name_check", sql`(btrim(name) <> ''::text)`),]);
 
 export const idempotencyKeys = pgTable.withRLS("idempotency_keys", {
 	userId: uuid("user_id").notNull(),

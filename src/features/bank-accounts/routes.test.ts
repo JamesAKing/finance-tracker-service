@@ -6,6 +6,7 @@ import createApp from "../../app.ts";
 import type { Database } from "../../db/db.ts";
 import { ACTIVE_SESSION_TOKEN, createFakeAuth } from "../auth/auth.fake.ts";
 import { createRequireAuth, SESSION_COOKIE } from "../auth/require-auth.ts";
+import { createFakeCategories } from "../categories/categories.fake.ts";
 import { createFakeIdempotencyKeys } from "../idempotency/idempotency.fake.ts";
 import {
   createFakeBankAccounts,
@@ -52,6 +53,7 @@ before(() => {
     db: {} as Database,
     auth,
     bankAccounts: fake.repository,
+    categories: createFakeCategories().repository,
     idempotencyKeys,
     requireAuth: createRequireAuth(auth.sessions),
   });
