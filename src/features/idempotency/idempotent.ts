@@ -27,7 +27,7 @@ async function recordOutcome(keys: IdempotencyKeys, key: string, res: Response) 
       await keys.release(key);
     }
   } catch (error) {
-    console.error(`Could not record the outcome of idempotency key ${key}`, error);
+    console.error("Could not record the outcome of idempotency key %s", key, error);
   }
 }
 
