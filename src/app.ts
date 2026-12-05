@@ -14,12 +14,20 @@ type CreateAppOptions = {
   auth: AuthRouterOptions;
   bankAccounts: BankAccountRepository;
   requireAuth: RequestHandler;
+  trustProxyHops?: number;
 };
 
-export default function createApp({ db, auth, bankAccounts, requireAuth }: CreateAppOptions) {
+export default function createApp({
+  db,
+  auth,
+  bankAccounts,
+  requireAuth,
+  trustProxyHops = 0,
+}: CreateAppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
+  app.set("trust proxy", trustProxyHops);
 
   app.use(setSecureHeaders);
   app.use(cookieParser());

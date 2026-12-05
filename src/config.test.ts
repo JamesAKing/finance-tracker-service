@@ -24,6 +24,7 @@ describe("loadConfig", () => {
     const config = loadConfig(validEnv);
 
     assert.equal(config.port, 3000);
+    assert.equal(config.trustProxyHops, 0);
     assert.equal(config.databaseUrl, validEnv.DATABASE_URL);
     assert.equal(config.webOrigin, validEnv.WEB_ORIGIN);
     assert.deepEqual(config.oidc, {
@@ -43,10 +44,16 @@ describe("loadConfig", () => {
       ...validEnv,
       PORT: "4000",
       SESSION_IDLE_TIMEOUT_SECONDS: "60",
+      TRUST_PROXY_HOPS: "1",
     });
 
     assert.equal(config.port, 4000);
     assert.equal(config.session.idleTimeoutSeconds, 60);
+    assert.equal(config.trustProxyHops, 1);
+  });
+
+  it("rejects a negative proxy hop count", () => {
+    assert.throws(() => loadConfig({ ...validEnv, TRUST_PROXY_HOPS: "-1" }), /TRUST_PROXY_HOPS/);
   });
 
   it("lists every missing variable in one error", () => {
