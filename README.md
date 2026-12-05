@@ -372,6 +372,38 @@ without their categories. After that, a default category is the same as one the 
 Changing `default_categories` only affects new users. Changeset 009 also gave the defaults to
 users who already existed.
 
+### Expense tables
+
+Changeset 010 adds `expenses` and `expense_versions`. An expense is the fixed part: owner,
+type (`recurring` or `ad_hoc`) and archived date. A version holds the values that can
+change, and the dates it applies to (`effective_from` to `effective_to`, both included;
+`effective_to` null means open-ended).
+
+The database refuses bad data, so a bug in the app can't save it:
+
+| Rule                                                                                       | How                                                                                                       |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Versions of one expense never overlap                                                      | Exclusion constraint on `daterange(effective_from, effective_to, '[]')`. Needs the `btree_gist` extension |
+| A version's type matches its expense                                                       | `expense_type` is copied onto the version, with a foreign key to `expenses (id, type)`                    |
+| Recurring has a frequency. Ad hoc has no frequency and no end date                         | Check constraint                                                                                          |
+| Amount above 0, interval above 0, unit is week, month or year                              | Check constraints                                                                                         |
+| End date not before the anchor date. `effective_to` not before `effective_from`            | Check constraints                                                                                         |
+| A version only uses the user's own expense, bank account and category, and is made by them | Row level security `WITH CHECK` policy                                                                    |
+
+- **Money:** `amount_minor` is whole pence, as `bigint`. Drizzle reads it as a JS `number`,
+  which is exact up to about £90 trillion.
+- **Dates:** `date` columns come back as `YYYY-MM-DD` strings. Turn them into
+  `Temporal.PlainDate` at the edge.
+- **Deferred foreign keys:** the links from a version to its bank account, category and
+  `created_by` user are checked at commit. When a user is deleted, Postgres would otherwise
+  check those links before the cascade from `expenses` has removed the versions, and refuse.
+  Deleting a bank account or category that a version still uses is still refused.
+- **`btree_gist` in production:** the owner role needs permission to create extensions in the
+  database. It is a trusted extension, so the database owner can create it without being a
+  superuser.
+
+`src/features/expenses/expense-tables.integration.ts` tests each rule as the app role.
+
 ### Reset the database
 
 This deletes all local data and starts from scratch:
