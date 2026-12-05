@@ -2,15 +2,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../../db/db.ts";
+import { connectIntegrationDatabases } from "../../db/integration-databases.ts";
 import { sessions, users } from "../../db/schema.ts";
 import { createSessionRepository, hashSessionToken } from "./session-repository.ts";
 import { createUserRepository } from "./user-repository.ts";
 
-const databaseUrl = process.env.DATABASE_URL;
-assert.ok(databaseUrl, "DATABASE_URL must be set to run integration tests");
-
-const db = createDb(databaseUrl);
+const databases = connectIntegrationDatabases();
+const db = databases.appDb;
 const userRepository = createUserRepository(db);
 const sessionRepository = createSessionRepository(db, {
   maxLifespanSeconds: 36000,
@@ -20,8 +18,8 @@ const sessionRepository = createSessionRepository(db, {
 const issuer = `https://idp.example.test/${randomUUID()}`;
 
 after(async () => {
-  await db.delete(users).where(eq(users.authIssuer, issuer));
-  await db.$client.end();
+  await databases.ownerDb.delete(users).where(eq(users.authIssuer, issuer));
+  await databases.close();
 });
 
 describe("user repository (real database)", () => {
