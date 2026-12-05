@@ -75,7 +75,7 @@ profile, so `npm run db:up` still starts only Postgres.
 
 Stop `npm run dev` first: both use port 3000.
 
-Inside the container, two values differ from `.env` (set in `docker-compose.yml`):
+Inside the container, three values differ from `.env` (set in `docker-compose.yml`):
 
 - `DATABASE_URL` points at `finance-tracker-service-db:5432`, the database's name and
   port on the Docker network, not `localhost:5434`.
@@ -84,6 +84,11 @@ Inside the container, two values differ from `.env` (set in `docker-compose.yml`
   contain, but inside a container `localhost` is the container itself. The service sends
   its own requests to Keycloak (discovery, code exchange, keys) to the internal URL
   instead. Keycloak's `KC_HOSTNAME` keeps the issuer the same whichever address is used.
+- `TRUST_PROXY_HOPS` is `1`, because the client's nginx forwards `/api` to the service.
+  This matches production, where Caddy forwards to the service. Express then reads the
+  client IP from the last entry in `X-Forwarded-For`, which the proxy wrote, so a client
+  can't fake it. This is only safe when clients can reach the service through the proxy
+  alone. In production, don't publish the service's port.
 
 ## Container images
 

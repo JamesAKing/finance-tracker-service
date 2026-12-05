@@ -13,6 +13,7 @@ const envSchema = z.object({
   // Keep in step with ssoSessionIdleTimeout / ssoSessionMaxLifespan in identity/keycloak/realm.json
   SESSION_IDLE_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(1800),
   SESSION_MAX_LIFESPAN_SECONDS: z.coerce.number().int().positive().default(36000),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -52,6 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   const vars = result.data;
   return {
     port: vars.PORT,
+    trustProxyHops: vars.TRUST_PROXY_HOPS,
     databaseUrl: vars.DATABASE_URL,
     webOrigin: vars.WEB_ORIGIN,
     oidc: {

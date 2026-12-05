@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import * as client from "openid-client";
 import { z } from "zod";
+import { HttpError } from "../../api-contract.ts";
 import type { ApiRequest, ApiResponse } from "../../api/handlers.ts";
 import { CSRF_COOKIE, csrfCookieOptions } from "../../middleware/require-csrf.ts";
 import type { AuthFlow, CodeExchange, OidcClient } from "./oidc.ts";
@@ -11,6 +13,16 @@ import type { UserRepository } from "./user-repository.ts";
 
 export const AUTH_FLOW_COOKIE = "auth_flow";
 const AUTH_FLOW_MAX_AGE_MS = 10 * 60 * 1000;
+
+export type LoginRateLimit = {
+  windowMs: number;
+  limit: number;
+};
+
+export const DEFAULT_LOGIN_RATE_LIMIT: LoginRateLimit = {
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+};
 
 const authFlowSchema = z.object({
   state: z.string(),
@@ -25,7 +37,20 @@ export type AuthRouterOptions = {
   sessions: SessionRepository;
   callbackUrl: string;
   webOrigin: string;
+  loginRateLimit?: LoginRateLimit;
 };
+
+function createLoginRateLimiter({ windowMs, limit }: LoginRateLimit) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, _res, next) => {
+      next(new HttpError(429, "Too many login attempts. Try again later."));
+    },
+  });
+}
 
 function readAuthFlow(value: unknown) {
   if (typeof value !== "string") return undefined;
@@ -43,9 +68,11 @@ export function createAuthRouter({
   sessions,
   callbackUrl,
   webOrigin,
+  loginRateLimit = DEFAULT_LOGIN_RATE_LIMIT,
 }: AuthRouterOptions) {
   const router = express.Router();
   const requireAuth = createRequireAuth(sessions);
+  const limitLogins = createLoginRateLimiter(loginRateLimit);
 
   const authFlowCookieOptions = {
     httpOnly: true,
@@ -61,7 +88,7 @@ export function createAuthRouter({
     path: "/",
   } as const;
 
-  router.get("/login", async (_req, res) => {
+  router.get("/login", limitLogins, async (_req, res) => {
     const flow: AuthFlow = {
       state: client.randomState(),
       nonce: client.randomNonce(),
@@ -84,7 +111,7 @@ export function createAuthRouter({
     res.redirect(authorizationUrl.href);
   });
 
-  router.get("/callback", async (req, res) => {
+  router.get("/callback", limitLogins, async (req, res) => {
     const flow = readAuthFlow(req.cookies[AUTH_FLOW_COOKIE]);
     res.clearCookie(AUTH_FLOW_COOKIE, authFlowCookieOptions);
 

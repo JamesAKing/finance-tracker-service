@@ -50,6 +50,7 @@ const app = createApp({
   },
   bankAccounts: createBankAccountRepository(db),
   requireAuth: createRequireAuth(sessions),
+  trustProxyHops: config.trustProxyHops,
 });
 
 const server = app.listen(config.port, () => {
