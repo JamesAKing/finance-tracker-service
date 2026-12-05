@@ -14,4 +14,5 @@
   <include file="changes/007-row-level-security.sql" relativeToChangelogFile="true"/>
   <include file="changes/008-create-idempotency-keys.sql" relativeToChangelogFile="true"/>
   <include file="changes/009-create-categories.sql" relativeToChangelogFile="true"/>
+  <include file="changes/010-create-expenses.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

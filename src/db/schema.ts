@@ -1,4 +1,4 @@
-import { bytea, pgTable, uuid, text, customType, smallint, timestamp, index, foreignKey, primaryKey, unique, check, pgPolicy } from "drizzle-orm/pg-core"
+import { bytea, pgTable, uuid, text, customType, smallint, timestamp, integer, bigint, date, index, foreignKey, primaryKey, unique, check, pgPolicy } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -88,6 +88,76 @@ export const defaultCategories = pgTable("default_categories", {
 	sortOrder: smallint("sort_order").notNull(),
 }, (table) => [
 	unique("default_categories_sort_order_key").on(table.sortOrder),check("default_categories_name_check", sql`(btrim(name) <> ''::text)`),]);
+
+export const expenseVersions = pgTable.withRLS("expense_versions", {
+	id: uuid().defaultRandom().primaryKey(),
+	expenseId: uuid("expense_id").notNull(),
+	expenseType: text("expense_type").notNull(),
+	version: integer().notNull(),
+	name: text().notNull(),
+	amountMinor: bigint("amount_minor", { mode: 'number' }).notNull(),
+	intervalCount: smallint("interval_count"),
+	intervalUnit: text("interval_unit"),
+	anchorDate: date("anchor_date").notNull(),
+	endDate: date("end_date"),
+	bankAccountId: uuid("bank_account_id").notNull(),
+	categoryId: uuid("category_id").notNull(),
+	effectiveFrom: date("effective_from").notNull(),
+	effectiveTo: date("effective_to"),
+	createdBy: uuid("created_by").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	foreignKey({
+		columns: [table.bankAccountId],
+		foreignColumns: [bankAccounts.id],
+		name: "expense_versions_bank_account_id_fkey"
+	}),
+	foreignKey({
+		columns: [table.categoryId],
+		foreignColumns: [categories.id],
+		name: "expense_versions_category_id_fkey"
+	}),
+	foreignKey({
+		columns: [table.createdBy],
+		foreignColumns: [users.id],
+		name: "expense_versions_created_by_fkey"
+	}),
+	foreignKey({
+		columns: [table.expenseId, table.expenseType],
+		foreignColumns: [expenses.id, expenses.type],
+		name: "expense_versions_expense_id_expense_type_fkey"
+	}).onDelete("cascade"),
+	index("expense_versions_bank_account_id_idx").using("btree", table.bankAccountId.asc().nullsLast()),
+	index("expense_versions_category_id_idx").using("btree", table.categoryId.asc().nullsLast()),
+	index("expense_versions_no_overlap").using("gist", table.expenseId.asc().nullsLast(), sql`daterange(effective_from, effective_to, '[]'::text)`),
+	unique("expense_versions_expense_id_version_key").on(table.expenseId, table.version),
+	pgPolicy("expense_versions_owner", { using: sql`(EXISTS ( SELECT 1
+   FROM expenses
+  WHERE ((expenses.id = expense_versions.expense_id) AND (expenses.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid))))`, withCheck: sql`((created_by = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid) AND (EXISTS ( SELECT 1
+   FROM expenses
+  WHERE ((expenses.id = expense_versions.expense_id) AND (expenses.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)))) AND (EXISTS ( SELECT 1
+   FROM bank_accounts
+  WHERE ((bank_accounts.id = expense_versions.bank_account_id) AND (bank_accounts.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)))) AND (EXISTS ( SELECT 1
+   FROM categories
+  WHERE ((categories.id = expense_versions.category_id) AND (categories.user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)))))` }),
+check("expense_versions_amount_minor_check", sql`(amount_minor > 0)`),check("expense_versions_effective_range", sql`(effective_to >= effective_from)`),check("expense_versions_end_after_anchor", sql`(end_date >= anchor_date)`),check("expense_versions_frequency_matches_type", sql`(((expense_type = 'recurring'::text) AND (interval_count IS NOT NULL) AND (interval_unit IS NOT NULL)) OR ((expense_type = 'ad_hoc'::text) AND (interval_count IS NULL) AND (interval_unit IS NULL) AND (end_date IS NULL)))`),check("expense_versions_interval_count_check", sql`(interval_count > 0)`),check("expense_versions_interval_unit_check", sql`(interval_unit = ANY (ARRAY['week'::text, 'month'::text, 'year'::text]))`),check("expense_versions_name_check", sql`((btrim(name) <> ''::text) AND (length(name) <= 100))`),check("expense_versions_version_check", sql`(version > 0)`),]);
+
+export const expenses = pgTable.withRLS("expenses", {
+	id: uuid().defaultRandom().primaryKey(),
+	userId: uuid("user_id").notNull(),
+	type: text().notNull(),
+	archivedAt: timestamp("archived_at", { withTimezone: true }),
+	createdAt: timestamp("created_at", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	foreignKey({
+		columns: [table.userId],
+		foreignColumns: [users.id],
+		name: "expenses_user_id_fkey"
+	}).onDelete("cascade"),
+	index("expenses_user_id_idx").using("btree", table.userId.asc().nullsLast()),
+	unique("expenses_id_type_key").on(table.id, table.type),
+	pgPolicy("expenses_owner", { using: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)`, withCheck: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)` }),
+check("expenses_type_check", sql`(type = ANY (ARRAY['recurring'::text, 'ad_hoc'::text]))`),]);
 
 export const idempotencyKeys = pgTable.withRLS("idempotency_keys", {
 	userId: uuid("user_id").notNull(),
