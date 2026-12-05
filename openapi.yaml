@@ -76,6 +76,8 @@ paths:
               $ref: "#/components/headers/Location"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyLoginAttempts"
 
   /auth/callback:
     get:
@@ -100,6 +102,8 @@ paths:
               $ref: "#/components/headers/Location"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyLoginAttempts"
 
   /auth/me:
     get:
@@ -502,6 +506,24 @@ components:
             title: Forbidden
             status: 403
             detail: Invalid CSRF token
+
+    TooManyLoginAttempts:
+      description:
+        Too many login requests from this address. Login and callback share one limit of 30
+        requests in 15 minutes. Retry after the number of seconds in `Retry-After`
+      headers:
+        Retry-After:
+          description: Seconds until the limit resets
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Too Many Requests
+            status: 429
+            detail: Too many login attempts. Try again later.
 
     NotFound:
       description:
