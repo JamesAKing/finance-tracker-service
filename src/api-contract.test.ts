@@ -46,6 +46,26 @@ const spec = {
         },
       },
     },
+    "/with-header": {
+      get: {
+        parameters: [{ name: "X-Declared", in: "header", schema: { type: "string" } }],
+        responses: {
+          "200": {
+            description: "Echoes a header the spec doesn't list",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["name"],
+                  properties: { name: { type: "string" } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 } as const;
 
@@ -62,6 +82,9 @@ describe("enforceApiContract", () => {
     const app = express();
     app.use(enforceApiContract(spec));
     app.get("/api/thing", handler);
+    app.get("/api/with-header", (req, res) => {
+      res.json({ name: req.get("X-Undeclared") ?? "removed" });
+    });
     app.use(problemHandlers);
     server = app.listen(0);
     const { port } = server.address() as AddressInfo;
@@ -70,6 +93,15 @@ describe("enforceApiContract", () => {
 
   after(() => {
     server.close();
+  });
+
+  it("keeps headers the spec doesn't list when an operation declares a header", async () => {
+    const res = await fetch(`${baseUrl}/api/with-header`, {
+      headers: { "X-Declared": "yes", "X-Undeclared": "kept" },
+    });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { name: "kept" });
   });
 
   it("lets a response that matches the spec through", async () => {

@@ -245,10 +245,15 @@ paths:
     post:
       operationId: createBankAccount
       summary: Create a bank account for the signed-in user
-      description: A command. Returns no body. The Location header gives the new bank account's URL.
+      description:
+        A command. Returns no body. The Location header gives the new bank account's URL. Safe to
+        retry with the same `Idempotency-Key`. A retry gets the first response and creates
+        nothing new.
       tags: [bank-accounts]
       security:
         - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -267,6 +272,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
 
   /bank-accounts/{bankAccountId}:
     parameters:
@@ -493,6 +502,18 @@ components:
         type: string
         format: uuid
 
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description:
+        A new random value, such as a UUID, for each thing the user creates. Send the same value
+        on every retry of that create. Keys last 24 hours.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+
   headers:
     Location:
       schema:
@@ -575,6 +596,32 @@ components:
             title: Too Many Requests
             status: 429
             detail: Too many login attempts. Try again later.
+
+    IdempotencyKeyInProgress:
+      description:
+        The first request with this `Idempotency-Key` is still running. Retry later with the same
+        key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Conflict
+            status: 409
+            detail: A request with this Idempotency-Key is still running
+
+    IdempotencyKeyReused:
+      description:
+        This `Idempotency-Key` was already used for a request with a different body or path. Use a
+        new key for a new request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Unprocessable Content
+            status: 422
+            detail: This Idempotency-Key was already used for a different request
 
     NotFound:
       description:

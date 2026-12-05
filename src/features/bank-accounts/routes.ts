@@ -2,6 +2,8 @@ import express, { type RequestHandler, type Response } from "express";
 import { HttpError } from "../../api-contract.ts";
 import type { ApiRequest, ApiResponse, Schemas } from "../../api/handlers.ts";
 import { currentUser } from "../auth/require-auth.ts";
+import type { IdempotencyRepository } from "../idempotency/idempotency-repository.ts";
+import { createIdempotent } from "../idempotency/idempotent.ts";
 import type {
   BankAccountChangeField,
   BankAccountChangeRow,
@@ -11,6 +13,7 @@ import type {
 
 export type BankAccountsRouterOptions = {
   bankAccounts: BankAccountRepository;
+  idempotencyKeys: IdempotencyRepository;
   requireAuth: RequestHandler;
 };
 
@@ -38,9 +41,15 @@ function bankAccountNotFound() {
   return new HttpError(404, "Bank account not found");
 }
 
-export function createBankAccountsRouter({ requireAuth, bankAccounts }: BankAccountsRouterOptions) {
+export function createBankAccountsRouter({
+  requireAuth,
+  bankAccounts,
+  idempotencyKeys,
+}: BankAccountsRouterOptions) {
   const router = express.Router();
   const forCurrentUser = (res: Response) => bankAccounts.forUser(currentUser(res).userId);
+
+  const idempotent = createIdempotent(idempotencyKeys);
 
   router.use(requireAuth);
 
@@ -55,6 +64,7 @@ export function createBankAccountsRouter({ requireAuth, bankAccounts }: BankAcco
 
   router.post(
     "/",
+    idempotent,
     async (req: ApiRequest<"createBankAccount">, res: ApiResponse<"createBankAccount">) => {
       const id = await forCurrentUser(res).create(req.body.name);
 

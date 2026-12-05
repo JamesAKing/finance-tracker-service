@@ -1,8 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { SESSION_COOKIE } from "../../src/features/auth/require-auth.ts";
+import { IDEMPOTENCY_KEY_HEADER } from "../../src/features/idempotency/idempotent.ts";
 
 export type ApiClient = {
   get<T>(path: string): Promise<T>;
-  send(method: "POST" | "PATCH", path: string, body?: unknown): Promise<Response>;
+  send(
+    method: "POST" | "PATCH",
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<Response>;
+  create(path: string, body: unknown): Promise<string>;
   signOut(): Promise<void>;
 };
 
@@ -128,11 +136,12 @@ function createApiClient(jar: CookieJar, apiUrl: string, csrfToken: string): Api
       return (await res.json()) as T;
     },
 
-    async send(method, path, body) {
+    async send(method, path, body, headers = {}) {
       const url = new URL(path, apiUrl).href;
       const res = await fetchWithCookies(jar, url, {
         method,
         headers: {
+          ...headers,
           "x-csrf-token": csrfToken,
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
@@ -141,6 +150,13 @@ function createApiClient(jar: CookieJar, apiUrl: string, csrfToken: string): Api
       if (!res.ok)
         throw new Error(`${method} ${path} failed with ${res.status}: ${await res.text()}`);
       return res;
+    },
+
+    async create(path, body) {
+      const res = await this.send("POST", path, body, { [IDEMPOTENCY_KEY_HEADER]: randomUUID() });
+      const id = res.headers.get("location")?.split("/").at(-1);
+      if (!id) throw new Error(`POST ${path} succeeded, but the response had no Location header`);
+      return id;
     },
 
     async signOut() {

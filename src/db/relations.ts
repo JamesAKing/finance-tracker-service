@@ -17,7 +17,14 @@ export const relations = defineRelations(schema, (r) => ({
 	},
 	users: {
 		bankAccounts: r.many.bankAccounts(),
+		idempotencyKeys: r.many.idempotencyKeys(),
 		sessions: r.many.sessions(),
+	},
+	idempotencyKeys: {
+		user: r.one.users({
+			from: r.idempotencyKeys.userId,
+			to: r.users.id
+		}),
 	},
 	sessions: {
 		user: r.one.users({

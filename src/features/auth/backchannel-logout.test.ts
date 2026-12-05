@@ -5,6 +5,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import createApp from "../../app.ts";
 import type { Database } from "../../db/db.ts";
 import { createFakeBankAccounts } from "../bank-accounts/bank-accounts.fake.ts";
+import { createFakeIdempotencyKeys } from "../idempotency/idempotency.fake.ts";
 import { createFakeAuth, FAKE_LOGIN, VALID_LOGOUT_TOKEN } from "./auth.fake.ts";
 import { createRequireAuth } from "./require-auth.ts";
 
@@ -18,6 +19,7 @@ before(() => {
     db: {} as Database,
     auth: fake.options,
     bankAccounts: createFakeBankAccounts().repository,
+    idempotencyKeys: createFakeIdempotencyKeys(),
     requireAuth: createRequireAuth(fake.options.sessions),
   });
   server = app.listen(0);
@@ -91,6 +93,7 @@ describe("POST /api/auth/backchannel-logout rate limit", () => {
       db: {} as Database,
       auth: { ...limited.options, backchannelLogoutRateLimit: { windowMs: 60_000, limit: 2 } },
       bankAccounts: createFakeBankAccounts().repository,
+      idempotencyKeys: createFakeIdempotencyKeys(),
       requireAuth: createRequireAuth(limited.options.sessions),
     });
     const limitedServer = app.listen(0);

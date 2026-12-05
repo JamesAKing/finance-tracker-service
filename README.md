@@ -207,6 +207,39 @@ The generator lives in its own package, `tools/openapi-types`, with its own Type
 openapi-typescript needs the TypeScript 5 compiler API, which TypeScript 7 does not have. The
 service itself still uses TypeScript 7.
 
+The validator removes body fields that a schema with `additionalProperties: false` doesn't
+list (`removeAdditional: true`). Every body schema sets it. Don't use `removeAdditional:
+"all"`: it also removes every header that an operation doesn't declare, such as
+`X-CSRF-Token`.
+
+### Idempotency keys
+
+Every create (a `POST` that returns `201`) needs an `Idempotency-Key` header. The client
+makes a new random key for each thing the user creates, and sends the same key on every retry
+of it. A retry after a lost response or a double click then creates nothing new.
+
+`createIdempotent` in `src/features/idempotency/idempotent.ts` runs before the route:
+
+| Key                                      | Response                                                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| New                                      | The route runs. A `2xx` response's status and `Location` are stored. Any other response frees the key, so the client can retry with it |
+| Used for the same request, finished      | The stored status and `Location`. The route doesn't run                                                                                |
+| Used for the same request, still running | `409`. Retry later with the same key                                                                                                   |
+| Used for a different body or path        | `422`. Use a new key                                                                                                                   |
+
+- Keys are stored per user in `idempotency_keys`, with row level security. Two users can use
+  the same key.
+- A key lasts 24 hours. Each claim deletes the user's expired keys first.
+- The result is stored before the response is sent. A retry can never arrive before it.
+- Only the status and `Location` are stored, not a body. Creates return no body, so this is
+  enough. Don't use it on a route that returns a body.
+- If the service stops while a create runs, its key stays "running" until it expires. A
+  retry with that key gets `409`. The client makes a new key the next time the user adds
+  something.
+
+To make a new create idempotent, add the `IdempotencyKey` parameter and the `409` and `422`
+responses to its operation in `openapi.yaml`, then put `idempotent` before the route handler.
+
 ### Web client
 
 To regenerate the web client's API code after changing the spec:
@@ -358,7 +391,8 @@ It is safe to run again. It only creates or changes what is missing.
 | ------------- | ------------------------------------------------------------------------ |
 | Bank accounts | `POST /bank-accounts`, `POST /bank-accounts/{id}/archive` (one archived) |
 
-When a feature adds data, add a section to `scripts/seed/` and a row here.
+When a feature adds data, add a section to `scripts/seed/` and a row here. Use `api.create`
+for creates: it sends a new `Idempotency-Key` and returns the new ID from `Location`.
 
 Optional env vars: `SEED_API_URL` (default `http://localhost:$PORT`), `SEED_EMAIL` and
 `SEED_PASSWORD` (default the test user in the identity repo: `test@example.com` /

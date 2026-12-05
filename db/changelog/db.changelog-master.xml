@@ -12,4 +12,5 @@
   <include file="changes/005-rename-account-changes.sql" relativeToChangelogFile="true"/>
   <include file="changes/006-index-sessions-auth-session-id.sql" relativeToChangelogFile="true"/>
   <include file="changes/007-row-level-security.sql" relativeToChangelogFile="true"/>
+  <include file="changes/008-create-idempotency-keys.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

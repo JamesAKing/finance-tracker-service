@@ -10,7 +10,7 @@ export const API_SPEC_PATH = fileURLToPath(new URL("../openapi.yaml", import.met
 export function enforceApiContract(apiSpec: ApiSpec = API_SPEC_PATH) {
   return OpenApiValidator.middleware({
     apiSpec,
-    validateRequests: { removeAdditional: "all" },
+    validateRequests: { removeAdditional: true },
     validateResponses: true,
     validateSecurity: false,
   });
