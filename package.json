@@ -21,7 +21,8 @@
     "test:integration": "node --test --env-file-if-exists=.env \"src/**/*.integration.ts\"",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "db:migrate": "docker compose run --rm liquibase && drizzle-kit pull && node scripts/fix-generated-schema.ts"
+    "db:migrate": "docker compose run --rm liquibase && drizzle-kit pull && node scripts/fix-generated-schema.ts",
+    "seed": "node --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

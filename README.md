@@ -204,6 +204,7 @@ script. Never edit the generated files: change the spec and regenerate.
 | `npm run db:up`                    | Start Postgres in the background                                                   |
 | `npm run db:down`                  | Stop and remove the containers (data is kept in the volume)                        |
 | `npm run db:migrate`               | Apply Liquibase changesets, then regenerate the Drizzle schema                     |
+| `npm run seed`                     | Add local test data through the API (see [Seed data](#seed-data))                  |
 
 ## Database
 
@@ -259,6 +260,31 @@ docker compose down -v
 npm run db:up
 npm run db:migrate
 ```
+
+### Seed data
+
+`npm run seed` adds local test data through the API, not with database inserts. That way
+seed data goes through the same contract, ownership, CSRF and change log as real use. It also
+shows which data has no API yet.
+
+It needs Keycloak and the service running (`npm run dev`). It then:
+
+1. Signs in as the local test user, the same way a browser does: `/api/auth/login`, then
+   Keycloak's sign-in form, then the callback. It keeps the session cookie.
+2. Gets a CSRF token from `/api/auth/csrf`.
+3. Calls the API for each section in `scripts/seed/`.
+
+It is safe to run again. It only creates or changes what is missing.
+
+| Data          | API used                                                                 |
+| ------------- | ------------------------------------------------------------------------ |
+| Bank accounts | `POST /bank-accounts`, `POST /bank-accounts/{id}/archive` (one archived) |
+
+When a feature adds data, add a section to `scripts/seed/` and a row here.
+
+Optional env vars: `SEED_API_URL` (default `http://localhost:$PORT`), `SEED_EMAIL` and
+`SEED_PASSWORD` (default the test user in the identity repo: `test@example.com` /
+`password`).
 
 ## Troubleshooting
 
