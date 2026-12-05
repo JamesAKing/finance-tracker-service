@@ -15,17 +15,9 @@ const WANTED_BANK_ACCOUNTS: WantedBankAccount[] = [
   { name: "Old credit card", archived: true },
 ];
 
-async function create(api: ApiClient, name: string) {
-  const res = await api.send("POST", "/api/bank-accounts", { name });
-  const location = res.headers.get("location");
-  const id = location?.split("/").at(-1);
-  if (!id) throw new Error(`Created "${name}", but the response had no Location header`);
-  return id;
-}
-
 async function seedOne(api: ApiClient, existing: BankAccount[], wanted: WantedBankAccount) {
   const found = existing.find((account) => account.name === wanted.name);
-  const id = found?.id ?? (await create(api, wanted.name));
+  const id = found?.id ?? (await api.create("/api/bank-accounts", { name: wanted.name }));
   const changes = found ? [] : ["created"];
 
   if (wanted.archived && !found?.archivedAt) {

@@ -11,6 +11,7 @@ import {
 import { type AuthRouterOptions, createAuthRouter } from "./features/auth/routes.ts";
 import type { BankAccountRepository } from "./features/bank-accounts/bank-accounts-repository.ts";
 import { createBankAccountsRouter } from "./features/bank-accounts/routes.ts";
+import type { IdempotencyRepository } from "./features/idempotency/idempotency-repository.ts";
 import { requireCsrf } from "./middleware/require-csrf.ts";
 import { setSecureHeaders } from "./security-headers.ts";
 
@@ -18,6 +19,7 @@ type CreateAppOptions = {
   db: Database;
   auth: AuthRouterOptions;
   bankAccounts: BankAccountRepository;
+  idempotencyKeys: IdempotencyRepository;
   requireAuth: RequestHandler;
   trustProxyHops?: number;
 };
@@ -26,6 +28,7 @@ export default function createApp({
   db,
   auth,
   bankAccounts,
+  idempotencyKeys,
   requireAuth,
   trustProxyHops = 0,
 }: CreateAppOptions) {
@@ -62,7 +65,10 @@ export default function createApp({
 
   app.use("/api/auth", createAuthRouter(auth));
 
-  app.use("/api/bank-accounts", createBankAccountsRouter({ requireAuth, bankAccounts }));
+  app.use(
+    "/api/bank-accounts",
+    createBankAccountsRouter({ requireAuth, bankAccounts, idempotencyKeys }),
+  );
 
   app.use(problemHandlers);
 

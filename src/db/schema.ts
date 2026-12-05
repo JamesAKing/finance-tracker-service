@@ -1,4 +1,4 @@
-import { bytea, pgTable, uuid, customType, text, timestamp, index, foreignKey, primaryKey, unique, check, pgPolicy } from "drizzle-orm/pg-core"
+import { bytea, pgTable, uuid, customType, text, smallint, timestamp, index, foreignKey, primaryKey, unique, check, pgPolicy } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -42,6 +42,24 @@ export const bankAccounts = pgTable.withRLS("bank_accounts", {
 
 	pgPolicy("bank_accounts_owner", { using: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)`, withCheck: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)` }),
 check("bank_accounts_name_check", sql`(btrim(name) <> ''::text)`),]);
+
+export const idempotencyKeys = pgTable.withRLS("idempotency_keys", {
+	userId: uuid("user_id").notNull(),
+	key: text().notNull(),
+	requestHash: text("request_hash").notNull(),
+	statusCode: smallint("status_code"),
+	location: text(),
+	createdAt: timestamp("created_at", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.userId, table.key], name: "idempotency_keys_pkey"}),
+	foreignKey({
+		columns: [table.userId],
+		foreignColumns: [users.id],
+		name: "idempotency_keys_user_id_fkey"
+	}).onDelete("cascade"),
+
+	pgPolicy("idempotency_keys_owner", { using: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)`, withCheck: sql`(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)` }),
+check("idempotency_keys_key_check", sql`((length(key) >= 1) AND (length(key) <= 255))`),]);
 
 export const sessions = pgTable("sessions", {
 	id: uuid().defaultRandom().primaryKey(),

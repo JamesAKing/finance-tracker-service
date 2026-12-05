@@ -5,6 +5,7 @@ import { after, describe, it } from "node:test";
 import createApp from "../../app.ts";
 import type { Database } from "../../db/db.ts";
 import { createFakeBankAccounts } from "../bank-accounts/bank-accounts.fake.ts";
+import { createFakeIdempotencyKeys } from "../idempotency/idempotency.fake.ts";
 import { createFakeAuth } from "./auth.fake.ts";
 import { createRequireAuth } from "./require-auth.ts";
 
@@ -22,6 +23,7 @@ function startApp({ trustProxyHops = 0 } = {}) {
     db: {} as Database,
     auth: { ...auth, loginRateLimit: { windowMs: 60_000, limit: LIMIT } },
     bankAccounts: createFakeBankAccounts().repository,
+    idempotencyKeys: createFakeIdempotencyKeys(),
     requireAuth: createRequireAuth(auth.sessions),
     trustProxyHops,
   });

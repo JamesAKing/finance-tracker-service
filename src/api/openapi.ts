@@ -170,7 +170,7 @@ export interface paths {
         put?: never;
         /**
          * Create a bank account for the signed-in user
-         * @description A command. Returns no body. The Location header gives the new bank account's URL.
+         * @description A command. Returns no body. The Location header gives the new bank account's URL. Safe to retry with the same `Idempotency-Key`. A retry gets the first response and creates nothing new.
          */
         post: operations["createBankAccount"];
         delete?: never;
@@ -410,6 +410,38 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The first request with this `Idempotency-Key` is still running. Retry later with the same key */
+        IdempotencyKeyInProgress: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Conflict",
+                 *       "status": 409,
+                 *       "detail": "A request with this Idempotency-Key is still running"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description This `Idempotency-Key` was already used for a request with a different body or path. Use a new key for a new request */
+        IdempotencyKeyReused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Unprocessable Content",
+                 *       "status": 422,
+                 *       "detail": "This Idempotency-Key was already used for a different request"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description The resource doesn't exist, or it belongs to another user. Both give the same response, so a user can't tell whether another user's resource exists */
         NotFound: {
             headers: {
@@ -429,6 +461,8 @@ export interface components {
     };
     parameters: {
         BankAccountId: string;
+        /** @description A new random value, such as a UUID, for each thing the user creates. Send the same value on every retry of that create. Keys last 24 hours. */
+        IdempotencyKey: string;
     };
     requestBodies: never;
     headers: {
@@ -677,7 +711,10 @@ export interface operations {
     createBankAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description A new random value, such as a UUID, for each thing the user creates. Send the same value on every retry of that create. Keys last 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -698,6 +735,8 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["IdempotencyKeyInProgress"];
+            422: components["responses"]["IdempotencyKeyReused"];
         };
     };
     updateBankAccount: {

@@ -7,6 +7,7 @@ import { createDb } from "./db/db.ts";
 import { createFakeAuth } from "./features/auth/auth.fake.ts";
 import { createRequireAuth } from "./features/auth/require-auth.ts";
 import { createFakeBankAccounts } from "./features/bank-accounts/bank-accounts.fake.ts";
+import { createFakeIdempotencyKeys } from "./features/idempotency/idempotency.fake.ts";
 
 // Only the database is needed here, so read DATABASE_URL directly rather than loading the full app config
 const databaseUrl = process.env.DATABASE_URL;
@@ -22,6 +23,7 @@ const auth = createFakeAuth().options;
 const appOptions = {
   auth,
   bankAccounts: createFakeBankAccounts().repository,
+  idempotencyKeys: createFakeIdempotencyKeys(),
   requireAuth: createRequireAuth(auth.sessions),
 };
 
