@@ -288,7 +288,7 @@ The rules:
 | Endpoint                                  | What it gives                                                                                                |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `POST /expenses`                          | Creates an expense and its version 1                                                                         |
-| `GET /expenses/monthly?month=YYYY-MM`     | Monthly costs: expenses with a payment due that month, with the month total                                  |
+| `GET /expenses/monthly?month=YYYY-MM`     | Monthly costs: expenses with a payment due that month, with the month total and the due dates                |
 | `GET /expenses?status=…`                  | All costs: every expense with its current values, status and next due date. Status is `active` or `archived` |
 | `GET /expenses/{id}`                      | One expense with all its versions and the next 3 due dates                                                   |
 | `POST /expenses/{id}/update`              | Saves the whole form from a date                                                                             |

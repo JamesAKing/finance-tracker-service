@@ -189,6 +189,7 @@ describe("GET /api/expenses/monthly", () => {
           category: HOUSING,
           monthTotalMinor: 95_000,
           paymentCount: 1,
+          dueDates: ["2026-11-01"],
         },
         {
           id: BOILER_ID,
@@ -200,6 +201,7 @@ describe("GET /api/expenses/monthly", () => {
           category: HOUSING,
           monthTotalMinor: 20_000,
           paymentCount: 1,
+          dueDates: ["2026-11-20"],
         },
       ],
     });

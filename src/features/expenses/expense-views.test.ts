@@ -66,6 +66,7 @@ describe("monthlyView", () => {
     assert.equal(view?.version.version, 2);
     assert.equal(view?.totalMinor, 95_000 + 99_000);
     assert.equal(view?.paymentCount, 2);
+    assert.deepEqual(view?.dueDates.map(String), ["2026-03-01", "2026-03-20"]);
   });
 
   it("leaves out an expense with no payment that month", () => {
