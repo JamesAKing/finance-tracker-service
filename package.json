@@ -22,7 +22,8 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "docker compose run --rm liquibase && drizzle-kit pull && node scripts/fix-generated-schema.ts",
-    "seed": "node --env-file-if-exists=.env scripts/seed.ts"
+    "seed": "node --env-file-if-exists=.env scripts/seed.ts",
+    "seed:local": "node --env-file-if-exists=.env scripts/seed-local.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
