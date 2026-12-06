@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { dueDatesIn, monthTotal, type VersionSchedule } from "./due-dates.ts";
+import { dueDatesIn, monthTotal, nextDueDates, type VersionSchedule } from "./due-dates.ts";
 
 const date = (value: string) => Temporal.PlainDate.from(value);
 const month = (value: string) => Temporal.PlainYearMonth.from(value);
@@ -280,5 +280,56 @@ describe("monthTotal", () => {
     const total = monthTotal({ archived: false, versions: [] }, month("2026-01"));
 
     assert.deepEqual(total, { totalMinor: 0, payments: [] });
+  });
+});
+
+describe("nextDueDates", () => {
+  const next = (versions: VersionSchedule[], from: string, archived = false) =>
+    nextDueDates({ archived, versions }, date(from), 3).map(String);
+
+  it("gives the next 3 due dates from a day, counting that day", () => {
+    assert.deepEqual(next([version()], "2026-02-28"), ["2026-02-28", "2026-03-31", "2026-04-30"]);
+  });
+
+  it("follows every 6 weeks", () => {
+    const sixWeekly = version({
+      anchorDate: date("2026-01-05"),
+      frequency: { count: 6, unit: "week" },
+    });
+
+    assert.deepEqual(next([sixWeekly], "2026-01-06"), ["2026-02-16", "2026-03-30", "2026-05-11"]);
+  });
+
+  it("stops at the end date", () => {
+    const ending = version({ anchorDate: date("2026-01-15"), endDate: date("2026-02-15") });
+
+    assert.deepEqual(next([ending], "2026-01-01"), ["2026-01-15", "2026-02-15"]);
+  });
+
+  it("moves on to the next version", () => {
+    const before = version({ anchorDate: date("2026-01-15"), effectiveTo: date("2026-02-28") });
+    const after = version({
+      anchorDate: date("2026-03-01"),
+      effectiveFrom: date("2026-03-01"),
+      frequency: { count: 1, unit: "year" },
+    });
+
+    assert.deepEqual(next([after, before], "2026-02-01"), [
+      "2026-02-15",
+      "2026-03-01",
+      "2027-03-01",
+    ]);
+  });
+
+  it("gives a one-off's date until it has passed", () => {
+    const oneOff = version({ frequency: null, anchorDate: date("2026-03-10") });
+
+    assert.deepEqual(next([oneOff], "2026-01-01"), ["2026-03-10"]);
+    assert.deepEqual(next([oneOff], "2026-03-10"), ["2026-03-10"]);
+    assert.deepEqual(next([oneOff], "2026-03-11"), []);
+  });
+
+  it("gives nothing for an archived expense", () => {
+    assert.deepEqual(next([version()], "2026-01-01", true), []);
   });
 });

@@ -1,5 +1,6 @@
 import { seedBankAccounts } from "./seed/bank-accounts.ts";
 import { seedCategories } from "./seed/categories.ts";
+import { seedExpenses } from "./seed/expenses.ts";
 import { signIn } from "./seed/session.ts";
 
 const apiUrl = process.env.SEED_API_URL ?? `http://localhost:${process.env.PORT ?? 3000}`;
@@ -11,6 +12,7 @@ const user = {
 const sections = [
   { name: "Bank accounts", seed: seedBankAccounts },
   { name: "Categories", seed: seedCategories },
+  { name: "Expenses", seed: seedExpenses },
 ];
 
 try {

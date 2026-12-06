@@ -6,6 +6,7 @@ import createApp from "../../app.ts";
 import type { Database } from "../../db/db.ts";
 import { createFakeBankAccounts } from "../bank-accounts/bank-accounts.fake.ts";
 import { createFakeCategories } from "../categories/categories.fake.ts";
+import { createFakeExpenses } from "../expenses/expenses.fake.ts";
 import { createFakeIdempotencyKeys } from "../idempotency/idempotency.fake.ts";
 import { createFakeAuth, FAKE_LOGIN, VALID_LOGOUT_TOKEN } from "./auth.fake.ts";
 import { createRequireAuth } from "./require-auth.ts";
@@ -21,6 +22,7 @@ before(() => {
     auth: fake.options,
     bankAccounts: createFakeBankAccounts().repository,
     categories: createFakeCategories().repository,
+    expenses: createFakeExpenses().repository,
     idempotencyKeys: createFakeIdempotencyKeys(),
     requireAuth: createRequireAuth(fake.options.sessions),
   });
@@ -96,6 +98,7 @@ describe("POST /api/auth/backchannel-logout rate limit", () => {
       auth: { ...limited.options, backchannelLogoutRateLimit: { windowMs: 60_000, limit: 2 } },
       bankAccounts: createFakeBankAccounts().repository,
       categories: createFakeCategories().repository,
+      expenses: createFakeExpenses().repository,
       idempotencyKeys: createFakeIdempotencyKeys(),
       requireAuth: createRequireAuth(limited.options.sessions),
     });

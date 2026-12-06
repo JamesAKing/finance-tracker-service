@@ -8,6 +8,7 @@ import { createFakeAuth } from "./features/auth/auth.fake.ts";
 import { createRequireAuth } from "./features/auth/require-auth.ts";
 import { createFakeBankAccounts } from "./features/bank-accounts/bank-accounts.fake.ts";
 import { createFakeCategories } from "./features/categories/categories.fake.ts";
+import { createFakeExpenses } from "./features/expenses/expenses.fake.ts";
 import { createFakeIdempotencyKeys } from "./features/idempotency/idempotency.fake.ts";
 import { CSRF_COOKIE } from "./middleware/require-csrf.ts";
 
@@ -19,6 +20,7 @@ const appOptions = {
   auth,
   bankAccounts: createFakeBankAccounts().repository,
   categories: createFakeCategories().repository,
+  expenses: createFakeExpenses().repository,
   idempotencyKeys: createFakeIdempotencyKeys(),
   requireAuth: createRequireAuth(auth.sessions),
 };

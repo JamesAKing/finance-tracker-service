@@ -19,6 +19,8 @@ tags:
     description: Query and command endpoints for bank accounts
   - name: categories
     description: Query and command endpoints for expense categories
+  - name: expenses
+    description: Query and command endpoints for expenses
 
 paths:
   /health:
@@ -538,6 +540,123 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /expenses:
+    get:
+      operationId: listExpenses
+      summary: List all of the signed-in user's expenses (all costs)
+      description: Every expense, not tied to a month, with its current values.
+      tags: [expenses]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Only return expenses that are active or archived. Leave it out to return all of them
+          schema:
+            type: string
+            enum: [active, archived]
+      responses:
+        "200":
+          description: The user's expenses, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExpenseSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createExpense
+      summary: Create an expense for the signed-in user
+      description:
+        A command. Returns no body. The Location header gives the new expense's URL. Safe to retry
+        with the same `Idempotency-Key`. A retry gets the first response and creates nothing new.
+      tags: [expenses]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseInput"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              $ref: "#/components/headers/ResourceLocation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+
+  /expenses/monthly:
+    get:
+      operationId: listMonthlyExpenses
+      summary: List the expenses due in a month (monthly costs)
+      description:
+        The expenses that are not archived and have at least one payment due in the month. Each
+        row shows the latest version that applies in the month, and the month total of its
+        payments.
+      tags: [expenses]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: The month, as YYYY-MM. Leave it out for the current month
+          schema:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+      responses:
+        "200":
+          description: The month used and its expenses, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyExpenses"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /expenses/{expenseId}:
+    parameters:
+      - $ref: "#/components/parameters/ExpenseId"
+    get:
+      operationId: getExpense
+      summary: Get an expense with its versions and next due dates
+      tags: [expenses]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     sessionCookie:
@@ -708,6 +827,281 @@ components:
           type: string
           format: date-time
 
+    ExpenseType:
+      type: string
+      enum: [recurring, ad_hoc]
+      description: Fixed for the life of the expense
+
+    ExpenseStatus:
+      type: string
+      enum: [active, ending, ended]
+      description:
+        "`ending` when the end date has not passed yet, `ended` when it has. A one-off is `active`
+        until its date, then `ended`"
+
+    Frequency:
+      type: object
+      additionalProperties: false
+      required: [count, unit]
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 32767
+        unit:
+          type: string
+          enum: [week, month, year]
+
+    AmountMinor:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+      description: Whole pence, so 9500 is £95.00
+
+    ExpenseInput:
+      type: object
+      additionalProperties: false
+      required: [type, name, amountMinor, nextDueDate, bankAccountId, categoryId]
+      properties:
+        type:
+          $ref: "#/components/schemas/ExpenseType"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "\\S"
+          description: Must contain at least one character that is not a space
+        amountMinor:
+          $ref: "#/components/schemas/AmountMinor"
+        frequency:
+          $ref: "#/components/schemas/Frequency"
+          description: Required for a recurring expense. Not allowed for a one-off
+        nextDueDate:
+          type: string
+          format: date
+          description: The next date a payment is due. Every due date counts from this one
+        startDate:
+          type: string
+          format: date
+          description: Optional. Must be on or before the next due date. Leave it out to start on the next due date
+        endDate:
+          type: string
+          format: date
+          description: Optional, recurring only. The last day a payment can be due. Must be on or after the next due date
+        bankAccountId:
+          type: string
+          format: uuid
+          description: Must be an active bank account
+        categoryId:
+          type: string
+          format: uuid
+          description: Must be an active category
+
+    NamedReference:
+      type: object
+      additionalProperties: false
+      required: [id, name, archived]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        archived:
+          type: boolean
+
+    ExpenseVersion:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          version,
+          name,
+          amountMinor,
+          frequency,
+          anchorDate,
+          endDate,
+          effectiveFrom,
+          effectiveTo,
+          bankAccount,
+          category,
+          createdAt,
+        ]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        amountMinor:
+          $ref: "#/components/schemas/AmountMinor"
+        frequency:
+          oneOf:
+            - $ref: "#/components/schemas/Frequency"
+            - type: "null"
+        anchorDate:
+          type: string
+          format: date
+          description: A due date. Every other due date counts from this one
+        endDate:
+          type: [string, "null"]
+          format: date
+        effectiveFrom:
+          type: string
+          format: date
+          description: The first day this version applies
+        effectiveTo:
+          type: [string, "null"]
+          format: date
+          description: The last day this version applies. Null while it has no end
+        bankAccount:
+          $ref: "#/components/schemas/NamedReference"
+        category:
+          $ref: "#/components/schemas/NamedReference"
+        createdAt:
+          type: string
+          format: date-time
+
+    ExpenseSummary:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          type,
+          name,
+          amountMinor,
+          frequency,
+          endDate,
+          bankAccount,
+          category,
+          status,
+          nextDueDate,
+          archivedAt,
+          createdAt,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/ExpenseType"
+        name:
+          type: string
+        amountMinor:
+          $ref: "#/components/schemas/AmountMinor"
+        frequency:
+          oneOf:
+            - $ref: "#/components/schemas/Frequency"
+            - type: "null"
+        endDate:
+          type: [string, "null"]
+          format: date
+        bankAccount:
+          $ref: "#/components/schemas/NamedReference"
+        category:
+          $ref: "#/components/schemas/NamedReference"
+        status:
+          $ref: "#/components/schemas/ExpenseStatus"
+        nextDueDate:
+          type: [string, "null"]
+          format: date
+          description: The next payment on or after today. Null when there is none, or the expense is archived
+        archivedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    MonthlyExpense:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          type,
+          name,
+          amountMinor,
+          frequency,
+          bankAccount,
+          category,
+          monthTotalMinor,
+          paymentCount,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/ExpenseType"
+        name:
+          type: string
+        amountMinor:
+          $ref: "#/components/schemas/AmountMinor"
+        frequency:
+          oneOf:
+            - $ref: "#/components/schemas/Frequency"
+            - type: "null"
+        bankAccount:
+          $ref: "#/components/schemas/NamedReference"
+        category:
+          $ref: "#/components/schemas/NamedReference"
+        monthTotalMinor:
+          type: integer
+          minimum: 1
+          description: The sum of the payments due in the month, each at the price on its due date
+        paymentCount:
+          type: integer
+          minimum: 1
+
+    MonthlyExpenses:
+      type: object
+      additionalProperties: false
+      required: [month, expenses]
+      properties:
+        month:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+          description: The month used, as YYYY-MM
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyExpense"
+
+    ExpenseDetail:
+      type: object
+      additionalProperties: false
+      required: [id, type, status, archivedAt, createdAt, current, versions, nextDueDates]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/ExpenseType"
+        status:
+          $ref: "#/components/schemas/ExpenseStatus"
+        archivedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        current:
+          $ref: "#/components/schemas/ExpenseVersion"
+        versions:
+          type: array
+          description: Every version, oldest first
+          items:
+            $ref: "#/components/schemas/ExpenseVersion"
+        nextDueDates:
+          type: array
+          maxItems: 3
+          description: Up to 3 payments on or after today. Empty when the expense is archived
+          items:
+            type: string
+            format: date
+
   parameters:
     BankAccountId:
       name: bankAccountId
@@ -719,6 +1113,14 @@ components:
 
     CategoryId:
       name: categoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    ExpenseId:
+      name: expenseId
       in: path
       required: true
       schema:
