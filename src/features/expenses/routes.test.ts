@@ -81,7 +81,6 @@ beforeEach(() => {
     fake.create,
     fake.update,
     fake.archive,
-    fake.restore,
   ]) {
     method.mock.resetCalls();
   }
@@ -437,22 +436,26 @@ describe("POST /api/expenses/{id}/update", () => {
   });
 });
 
-for (const action of ["archive", "restore"] as const) {
-  describe(`POST /api/expenses/{id}/${action}`, () => {
-    const send = (id: string) =>
-      fetch(`${baseUrl}/${id}/${action}`, { method: "POST", headers: signedInWithCsrf });
+describe("POST /api/expenses/{id}/archive", () => {
+  const send = (id: string, action = "archive") =>
+    fetch(`${baseUrl}/${id}/${action}`, { method: "POST", headers: signedInWithCsrf });
 
-    it("returns 204", async () => {
-      const res = await send(RENT_ID);
+  it("returns 204", async () => {
+    const res = await send(RENT_ID);
 
-      assert.equal(res.status, 204);
-      assert.deepEqual(fake[action].mock.calls[0]?.arguments, [RENT_ID]);
-    });
-
-    it("returns 404 for an expense the user can't see", async () => {
-      const res = await send(MISSING_EXPENSE_ID);
-
-      assert.equal(res.status, 404);
-    });
+    assert.equal(res.status, 204);
+    assert.deepEqual(fake.archive.mock.calls[0]?.arguments, [RENT_ID]);
   });
-}
+
+  it("returns 404 for an expense the user can't see", async () => {
+    const res = await send(MISSING_EXPENSE_ID);
+
+    assert.equal(res.status, 404);
+  });
+
+  it("has no restore: archiving is final", async () => {
+    const res = await send(ARCHIVED_ID, "restore");
+
+    assert.equal(res.status, 404);
+  });
+});

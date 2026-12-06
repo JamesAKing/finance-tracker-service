@@ -15,8 +15,7 @@ export function createFakeExpenses(rows: ExpenseRecord[] = []) {
   );
   const isKnown = (id: string) => rows.some((row) => row.id === id);
   const archive = mock.fn<UserExpenses["archive"]>(async (id) => isKnown(id));
-  const restore = mock.fn<UserExpenses["restore"]>(async (id) => isKnown(id));
-  const methods = { list, find, create, update, archive, restore };
+  const methods = { list, find, create, update, archive };
   const forUser = mock.fn<ExpenseRepository["forUser"]>(() => methods);
 
   return { repository: { forUser }, forUser, ...methods };

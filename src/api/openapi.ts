@@ -474,31 +474,9 @@ export interface paths {
         put?: never;
         /**
          * Archive an expense
-         * @description A command. Removes the expense from every total, past months too. Archiving twice is fine.
+         * @description A command. Removes the expense from every total, past months too. Archiving is final. An archived expense can't be restored or updated. Archiving twice is fine.
          */
         post: operations["archiveExpense"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/expenses/{expenseId}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                expenseId: components["parameters"]["ExpenseId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restore an archived expense
-         * @description A command. Restoring an active expense is fine.
-         */
-        post: operations["restoreExpense"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1567,7 +1545,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The expense is archived. Restore it first */
+            /** @description The expense is archived. Archived expenses can't be updated */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1579,30 +1557,6 @@ export interface operations {
         };
     };
     archiveExpense: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                expenseId: components["parameters"]["ExpenseId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    restoreExpense: {
         parameters: {
             query?: never;
             header?: never;

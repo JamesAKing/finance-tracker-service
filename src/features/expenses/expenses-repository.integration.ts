@@ -297,15 +297,16 @@ describe("expenses repository (real database, as finance_tracker_app)", () => {
     });
   });
 
-  describe("archive and restore", () => {
-    it("archives and restores an expense", async () => {
+  describe("archive", () => {
+    it("archives an expense, and archiving again changes nothing", async () => {
       const id = await createFor(owner);
       const user = repository.forUser(owner.userId);
 
       assert.equal(await user.archive(id), true);
-      assert.equal((await user.find(id))?.archived, true);
-      assert.equal(await user.restore(id), true);
-      assert.equal((await user.find(id))?.archived, false);
+      const archivedAt = (await user.find(id))?.archivedAt;
+      assert.ok(archivedAt);
+      assert.equal(await user.archive(id), true);
+      assert.deepEqual((await user.find(id))?.archivedAt, archivedAt);
     });
 
     it("can't archive another user's expense", async () => {

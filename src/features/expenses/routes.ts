@@ -44,7 +44,7 @@ function expenseNotFound() {
 }
 
 function expenseArchived() {
-  return new HttpError(409, "This expense is archived. Restore it before updating it");
+  return new HttpError(409, "This expense is archived. Archived expenses can't be updated");
 }
 
 type ValuesInput = Pick<
@@ -244,16 +244,6 @@ export function createExpensesRouter({
     "/:expenseId/archive",
     async (req: ApiRequest<"archiveExpense">, res: ApiResponse<"archiveExpense">) => {
       const found = await forCurrentUser(res).archive(req.params.expenseId);
-      if (!found) throw expenseNotFound();
-
-      res.status(204).end();
-    },
-  );
-
-  router.post(
-    "/:expenseId/restore",
-    async (req: ApiRequest<"restoreExpense">, res: ApiResponse<"restoreExpense">) => {
-      const found = await forCurrentUser(res).restore(req.params.expenseId);
       if (!found) throw expenseNotFound();
 
       res.status(204).end();

@@ -285,14 +285,14 @@ The rules:
 
 ## Expenses API
 
-| Endpoint                                  | What it gives                                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `POST /expenses`                          | Creates an expense and its version 1                                                                         |
-| `GET /expenses/monthly?month=YYYY-MM`     | Monthly costs: expenses with a payment due that month, with the month total and the due dates                |
-| `GET /expenses?status=…`                  | All costs: every expense with its current values, status and next due date. Status is `active` or `archived` |
-| `GET /expenses/{id}`                      | One expense with all its versions and the next 3 due dates                                                   |
-| `POST /expenses/{id}/update`              | Saves the whole form from a date                                                                             |
-| `POST /expenses/{id}/archive`, `/restore` | Archives or restores an expense                                                                              |
+| Endpoint                              | What it gives                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `POST /expenses`                      | Creates an expense and its version 1                                                                         |
+| `GET /expenses/monthly?month=YYYY-MM` | Monthly costs: expenses with a payment due that month, with the month total and the due dates                |
+| `GET /expenses?status=…`              | All costs: every expense with its current values, status and next due date. Status is `active` or `archived` |
+| `GET /expenses/{id}`                  | One expense with all its versions and the next 3 due dates                                                   |
+| `POST /expenses/{id}/update`          | Saves the whole form from a date                                                                             |
+| `POST /expenses/{id}/archive`         | Archives an expense. Final: there is no restore                                                              |
 
 Rules for creating:
 
@@ -311,7 +311,7 @@ Rules for updating:
 - Amount, frequency, next due date, bank account and end date become a new version from `from`. The version before ends the day before. If a later version exists, the new one ends the day before it. Later versions never change.
 - If a version already starts on `from`, the update replaces it. That is how a mistake is corrected: update from the version's start date.
 - Stop is an update with today as the end date. A later end date on a new version extends a subscription.
-- An archived expense can't be updated (409). A bank account or category the expense already uses can stay when archived. A different archived one gets a 400.
+- An archived expense can't be updated (409) or restored. Archiving is final. A bank account or category the expense already uses can stay when archived. A different archived one gets a 400.
 
 **Today's date.** The service works it out, never the browser. `src/time/today.ts` has one
 `Clock` with `today(userId)`, in UTC for now. A time zone per user would only change this

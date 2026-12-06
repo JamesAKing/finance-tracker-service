@@ -685,7 +685,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: The expense is archived. Restore it first
+          description: The expense is archived. Archived expenses can't be updated
           content:
             application/problem+json:
               schema:
@@ -697,29 +697,9 @@ paths:
     post:
       operationId: archiveExpense
       summary: Archive an expense
-      description: A command. Removes the expense from every total, past months too. Archiving twice is fine.
-      tags: [expenses]
-      security:
-        - sessionCookie: []
-      responses:
-        "204":
-          description: Done
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /expenses/{expenseId}/restore:
-    parameters:
-      - $ref: "#/components/parameters/ExpenseId"
-    post:
-      operationId: restoreExpense
-      summary: Restore an archived expense
-      description: A command. Restoring an active expense is fine.
+      description:
+        A command. Removes the expense from every total, past months too. Archiving is final. An
+        archived expense can't be restored or updated. Archiving twice is fine.
       tags: [expenses]
       security:
         - sessionCookie: []
