@@ -317,15 +317,22 @@ Rules for updating:
 `Clock` with `today(userId)`, in UTC for now. A time zone per user would only change this
 function. `createApp` takes the clock, so tests use `fixedClock("2026-12-06")`.
 
+**Spread costs** (`spread.ts`). Monthly costs shows what to put aside each month, so a big
+cost doesn't land in one month. A cost that comes less often than monthly (every 2 months or
+more, every 5 weeks or more, or yearly) shows its monthly share in every month it applies:
+the cost per year ÷ 12, rounded up to the penny. Its date that month is the anchor's day. Yearly
+£480 anchored on 1 March shows £40.00 due on the 1st of every month. Monthly, weekly and one-off
+costs stay as real payments. The row has `spread: true`.
+
 **Month summary.** `GET /expenses/monthly` also returns `summary`, the figures for the
 summary cards (`month-summary.ts`). Archived expenses are left out.
 
-| Field                | Past month                 | Current month                           | Future month                 |
-| -------------------- | -------------------------- | --------------------------------------- | ---------------------------- |
-| `totalMinor`         | Every payment in the month | Same                                    | Same                         |
-| `previousTotalMinor` | The month before's total   | Same                                    | Same                         |
-| `stillToPayMinor`    | 0                          | Payments due today and later            | The total                    |
-| `nextDue`            | null                       | The next date with payments, from today | The first date with payments |
+| Field                | Past month                                                            | Current month                           | Future month                 |
+| -------------------- | --------------------------------------------------------------------- | --------------------------------------- | ---------------------------- |
+| `totalMinor`         | What to put aside: the rows' totals, with spread costs at their share | Same                                    | Same                         |
+| `previousTotalMinor` | The month before's total                                              | Same                                    | Same                         |
+| `stillToPayMinor`    | 0                                                                     | Payments due today and later            | The total                    |
+| `nextDue`            | null                                                                  | The next date with payments, from today | The first date with payments |
 
 `nextDue` lists every expense due on that date. It is null when the month has none left.
 

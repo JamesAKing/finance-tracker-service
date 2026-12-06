@@ -710,11 +710,14 @@ export interface components {
             frequency: components["schemas"]["Frequency"] | null;
             bankAccount: components["schemas"]["NamedReference"];
             category: components["schemas"]["NamedReference"];
-            /** @description The sum of the payments due in the month, each at the price on its due date */
+            /** @description What to put aside this month. For a spread cost, its monthly share. Otherwise the sum of the payments due in the month, each at the price on its due date */
             monthTotalMinor: number;
+            /** @description 1 for a spread cost */
             paymentCount: number;
-            /** @description The dates of the payments due in the month, earliest first */
+            /** @description The dates of the payments due in the month, earliest first. For a spread cost, the share's date this month (the anchor's day) */
             dueDates: string[];
+            /** @description True for a cost that comes less often than monthly (every 2 months or more, every 5 weeks or more, or yearly). It shows its monthly share every month it applies */
+            spread: boolean;
         };
         MonthlyExpenses: {
             /** @description The month used, as YYYY-MM */
@@ -729,7 +732,7 @@ export interface components {
              * @enum {string}
              */
             period: "past" | "current" | "future";
-            /** @description Every payment due in the month, in pence */
+            /** @description What to put aside in the month, in pence. The sum of the rows' monthTotalMinor */
             totalMinor: number;
             /** @description The same total for the month before */
             previousTotalMinor: number;

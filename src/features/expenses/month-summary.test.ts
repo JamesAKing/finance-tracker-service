@@ -87,4 +87,26 @@ describe("monthSummary", () => {
     assert.equal(summary.stillToPayMinor, 0);
     assert.equal(summary.nextDue, null);
   });
+
+  it("counts a spread cost's share in the total, but its real payment in still to pay", () => {
+    const insurance = expenseRecord(
+      "insurance-id",
+      [
+        versionRecord({
+          amountMinor: 48_000,
+          frequency: { count: 1, unit: "year" },
+          anchorDate: date("2026-12-20"),
+          effectiveFrom: date("2026-01-01"),
+        }),
+      ],
+      { name: "Car insurance" },
+    );
+
+    const summary = monthSummary([insurance], month("2026-12"), TODAY);
+
+    assert.equal(summary.totalMinor, 4_000);
+    assert.equal(summary.previousTotalMinor, 4_000);
+    assert.equal(summary.stillToPayMinor, 48_000);
+    assert.equal(String(summary.nextDue?.date), "2026-12-20");
+  });
 });

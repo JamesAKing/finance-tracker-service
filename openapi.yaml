@@ -1123,6 +1123,7 @@ components:
           monthTotalMinor,
           paymentCount,
           dueDates,
+          spread,
         ]
       properties:
         id:
@@ -1145,17 +1146,27 @@ components:
         monthTotalMinor:
           type: integer
           minimum: 1
-          description: The sum of the payments due in the month, each at the price on its due date
+          description:
+            What to put aside this month. For a spread cost, its monthly share. Otherwise the sum
+            of the payments due in the month, each at the price on its due date
         paymentCount:
           type: integer
           minimum: 1
+          description: 1 for a spread cost
         dueDates:
           type: array
           minItems: 1
-          description: The dates of the payments due in the month, earliest first
+          description:
+            The dates of the payments due in the month, earliest first. For a spread cost, the
+            share's date this month (the anchor's day)
           items:
             type: string
             format: date
+        spread:
+          type: boolean
+          description:
+            True for a cost that comes less often than monthly (every 2 months or more, every 5
+            weeks or more, or yearly). It shows its monthly share every month it applies
 
     MonthlyExpenses:
       type: object
@@ -1186,7 +1197,7 @@ components:
         totalMinor:
           type: integer
           minimum: 0
-          description: Every payment due in the month, in pence
+          description: What to put aside in the month, in pence. The sum of the rows' monthTotalMinor
         previousTotalMinor:
           type: integer
           minimum: 0

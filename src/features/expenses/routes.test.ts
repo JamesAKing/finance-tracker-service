@@ -201,6 +201,7 @@ describe("GET /api/expenses/monthly", () => {
           monthTotalMinor: 95_000,
           paymentCount: 1,
           dueDates: ["2026-11-01"],
+          spread: false,
         },
         {
           id: BOILER_ID,
@@ -213,6 +214,7 @@ describe("GET /api/expenses/monthly", () => {
           monthTotalMinor: 20_000,
           paymentCount: 1,
           dueDates: ["2026-11-20"],
+          spread: false,
         },
       ],
     });

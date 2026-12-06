@@ -1,5 +1,6 @@
 import { monthTotal } from "./due-dates.ts";
 import type { ExpenseRecord, ExpenseVersionRecord } from "./expenses-repository.ts";
+import { isSpread, monthlyShare, shareDate } from "./spread.ts";
 
 export type ExpenseStatus = "active" | "ending" | "ended";
 
@@ -39,23 +40,41 @@ function appliesIn(version: ExpenseVersionRecord, month: Temporal.PlainYearMonth
   const firstDay = month.toPlainDate({ day: 1 });
   const lastDay = month.toPlainDate({ day: month.daysInMonth });
 
+  const ends = [version.effectiveTo, version.endDate].filter((date) => date !== null);
+
   return (
-    compare(version.effectiveFrom, lastDay) <= 0 &&
-    (version.effectiveTo === null || compare(version.effectiveTo, firstDay) >= 0)
+    compare(version.effectiveFrom, lastDay) <= 0 && ends.every((end) => compare(end, firstDay) >= 0)
   );
 }
 
+function spreadView(version: ExpenseVersionRecord, month: Temporal.PlainYearMonth) {
+  if (!isSpread(version.frequency)) return undefined;
+
+  return {
+    version,
+    totalMinor: monthlyShare(version.amountMinor, version.frequency),
+    paymentCount: 1,
+    dueDates: [shareDate(version.anchorDate, month)],
+    spread: true,
+  };
+}
+
 export function monthlyView(expense: ExpenseRecord, month: Temporal.PlainYearMonth) {
+  if (expense.archived) return undefined;
+
+  const inMonth = expense.versions.filter((version) => appliesIn(version, month));
+  const latest = inMonth.toSorted(byEffectiveFrom).at(-1);
+  const spread = latest && spreadView(latest, month);
+  if (spread) return spread;
+
   const { totalMinor, payments } = monthTotal(expense, month);
   if (payments.length === 0) return undefined;
 
-  const inMonth = expense.versions.filter((version) => appliesIn(version, month));
-  const shown = inMonth.toSorted(byEffectiveFrom).at(-1) ?? firstVersion(expense);
-
   return {
-    version: shown,
+    version: latest ?? firstVersion(expense),
     totalMinor,
     paymentCount: payments.length,
     dueDates: payments.map((payment) => payment.dueDate),
+    spread: false,
   };
 }
