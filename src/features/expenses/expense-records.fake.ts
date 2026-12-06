@@ -17,7 +17,6 @@ export const HOUSING = {
 export function versionRecord(values: Partial<ExpenseVersionRecord> = {}): ExpenseVersionRecord {
   return {
     version: 1,
-    name: "Rent",
     amountMinor: 95_000,
     frequency: { count: 1, unit: "month" },
     anchorDate: date("2026-01-01"),
@@ -25,7 +24,6 @@ export function versionRecord(values: Partial<ExpenseVersionRecord> = {}): Expen
     effectiveFrom: date("2026-01-01"),
     effectiveTo: null,
     bankAccount: CURRENT_ACCOUNT,
-    category: HOUSING,
     createdAt: new Date("2026-01-01T09:00:00.000Z"),
     ...values,
   };
@@ -39,6 +37,8 @@ export function expenseRecord(
   return {
     id,
     type: versions[0]?.frequency === null ? "ad_hoc" : "recurring",
+    name: "Rent",
+    category: HOUSING,
     archived: false,
     archivedAt: null,
     createdAt: new Date("2026-01-01T09:00:00.000Z"),

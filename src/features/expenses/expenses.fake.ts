@@ -10,7 +10,13 @@ export function createFakeExpenses(rows: ExpenseRecord[] = []) {
   const list = mock.fn<UserExpenses["list"]>(async () => rows);
   const find = mock.fn<UserExpenses["find"]>(async (id) => rows.find((row) => row.id === id));
   const create = mock.fn<UserExpenses["create"]>(async () => ({ id: FAKE_EXPENSE_ID }));
-  const methods = { list, find, create };
+  const update = mock.fn<UserExpenses["update"]>(async (id) =>
+    rows.some((row) => row.id === id) ? { updated: true } : { refused: "not-found" },
+  );
+  const isKnown = (id: string) => rows.some((row) => row.id === id);
+  const archive = mock.fn<UserExpenses["archive"]>(async (id) => isKnown(id));
+  const restore = mock.fn<UserExpenses["restore"]>(async (id) => isKnown(id));
+  const methods = { list, find, create, update, archive, restore };
   const forUser = mock.fn<ExpenseRepository["forUser"]>(() => methods);
 
   return { repository: { forUser }, forUser, ...methods };

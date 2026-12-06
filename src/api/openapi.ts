@@ -439,6 +439,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/expenses/{expenseId}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update an expense from a date
+         * @description A command. Saves the whole form. Stop is an update with today's date as the end date.
+         */
+        post: operations["updateExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/{expenseId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive an expense
+         * @description A command. Removes the expense from every total, past months too. Archiving twice is fine.
+         */
+        post: operations["archiveExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/{expenseId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived expense
+         * @description A command. Restoring an active expense is fine.
+         */
+        post: operations["restoreExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -557,7 +623,7 @@ export interface components {
             startDate?: string;
             /**
              * Format: date
-             * @description Optional, recurring only. The last day a payment can be due. Must be on or after the next due date
+             * @description Optional, recurring only. The last day a payment can be due. Must be on or after the start date
              */
             endDate?: string;
             /**
@@ -571,6 +637,39 @@ export interface components {
              */
             categoryId: string;
         };
+        /** @description The whole form. Name and category change for every month. The other values apply from `from` */
+        ExpenseUpdateInput: {
+            /**
+             * Format: date
+             * @description The date the change starts. If a version already starts on this date, the update replaces it
+             */
+            from: string;
+            /** @description Must contain at least one character that is not a space */
+            name: string;
+            amountMinor: components["schemas"]["AmountMinor"];
+            /** @description Required for a recurring expense. Not allowed for a one-off */
+            frequency?: components["schemas"]["Frequency"];
+            /**
+             * Format: date
+             * @description A date a payment is due. Every due date counts from this one
+             */
+            nextDueDate: string;
+            /**
+             * Format: date
+             * @description Optional, recurring only. Must be on or after `from`. Leave it out for no end date
+             */
+            endDate?: string;
+            /**
+             * Format: uuid
+             * @description Must be active, unless the expense already uses it
+             */
+            bankAccountId: string;
+            /**
+             * Format: uuid
+             * @description Must be active, unless the expense already uses it
+             */
+            categoryId: string;
+        };
         NamedReference: {
             /** Format: uuid */
             id: string;
@@ -579,7 +678,6 @@ export interface components {
         };
         ExpenseVersion: {
             version: number;
-            name: string;
             amountMinor: components["schemas"]["AmountMinor"];
             frequency: components["schemas"]["Frequency"] | null;
             /**
@@ -600,7 +698,6 @@ export interface components {
              */
             effectiveTo: string | null;
             bankAccount: components["schemas"]["NamedReference"];
-            category: components["schemas"]["NamedReference"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -648,6 +745,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             type: components["schemas"]["ExpenseType"];
+            name: string;
+            category: components["schemas"]["NamedReference"];
             status: components["schemas"]["ExpenseStatus"];
             /** Format: date-time */
             archivedAt: string | null;
@@ -1437,6 +1536,91 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The expense is archived. Restore it first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    archiveExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    restoreExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };

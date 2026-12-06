@@ -48,9 +48,21 @@ function asUser<T>(user: Owner, work: Parameters<typeof withUser<T>>[2]) {
   return withUser(db, user.userId, work);
 }
 
+type ExpenseValues = Partial<typeof expenses.$inferInsert>;
+
+function expenseFor(user: Owner, values: ExpenseValues = {}) {
+  return {
+    userId: user.userId,
+    type: "recurring",
+    name: "Rent",
+    categoryId: user.categoryId,
+    ...values,
+  } satisfies typeof expenses.$inferInsert;
+}
+
 async function createExpense(user: Owner, type: ExpenseType = "recurring") {
   const [row] = await asUser(user, (tx) =>
-    tx.insert(expenses).values({ userId: user.userId, type }).returning({ id: expenses.id }),
+    tx.insert(expenses).values(expenseFor(user, { type })).returning({ id: expenses.id }),
   );
   assert.ok(row);
   return row.id;
@@ -61,13 +73,11 @@ function versionFor(user: Owner, expenseId: string, values: VersionValues = {}) 
     expenseId,
     expenseType: "recurring",
     version: 1,
-    name: "Rent",
     amountMinor: 95_000,
     intervalCount: 1,
     intervalUnit: "month",
     anchorDate: "2026-01-31",
     bankAccountId: user.bankAccountId,
-    categoryId: user.categoryId,
     effectiveFrom: "2026-01-01",
     createdBy: user.userId,
     ...values,
@@ -151,7 +161,6 @@ describe("expense tables (real database, as finance_tracker_app)", () => {
     const refusals: { name: string; values: VersionValues; reason: RegExp }[] = [
       { name: "an amount of 0", values: { amountMinor: 0 }, reason: /amount_minor_check/ },
       { name: "a negative amount", values: { amountMinor: -100 }, reason: /amount_minor_check/ },
-      { name: "a blank name", values: { name: "   " }, reason: /name_check/ },
       {
         name: "a recurring version with no frequency",
         values: { intervalCount: null, intervalUnit: null },
@@ -160,9 +169,9 @@ describe("expense tables (real database, as finance_tracker_app)", () => {
       { name: "an interval of 0", values: { intervalCount: 0 }, reason: /interval_count_check/ },
       { name: "an unknown unit", values: { intervalUnit: "day" }, reason: /interval_unit_check/ },
       {
-        name: "an end date before the anchor date",
-        values: { endDate: "2026-01-30" },
-        reason: /end_after_anchor/,
+        name: "an end date before the version starts",
+        values: { endDate: "2025-12-31" },
+        reason: /end_after_start/,
       },
       {
         name: "an effective range that ends before it starts",
@@ -178,6 +187,19 @@ describe("expense tables (real database, as finance_tracker_app)", () => {
         await assertDatabaseRefuses(addVersion(owner, expenseId, values), reason);
       });
     }
+
+    it("allows an end date before the anchor date", async () => {
+      const expenseId = await createExpense(owner);
+
+      await addVersion(owner, expenseId, { endDate: "2026-01-15" });
+    });
+
+    it("refuses an expense with a blank name", async () => {
+      await assertDatabaseRefuses(
+        asUser(owner, (tx) => tx.insert(expenses).values(expenseFor(owner, { name: "   " }))),
+        /name_check/,
+      );
+    });
 
     it("refuses an ad hoc version with a frequency or an end date", async () => {
       const expenseId = await createExpense(owner, "ad_hoc");
@@ -250,7 +272,7 @@ describe("expense tables (real database, as finance_tracker_app)", () => {
 
     it("refuses an expense in another user's name", async () => {
       await assertDatabaseRefuses(
-        asUser(owner, (tx) => tx.insert(expenses).values({ userId: other.userId, type: "ad_hoc" })),
+        asUser(owner, (tx) => tx.insert(expenses).values(expenseFor(other))),
         /row-level security/,
       );
     });
@@ -261,15 +283,20 @@ describe("expense tables (real database, as finance_tracker_app)", () => {
       await assertDatabaseRefuses(addVersion(owner, expenseId, {}, owner), /row-level security/);
     });
 
-    it("refuses a version that uses another user's bank account or category", async () => {
+    it("refuses a version that uses another user's bank account", async () => {
       const expenseId = await createExpense(owner);
 
       await assertDatabaseRefuses(
         addVersion(owner, expenseId, { bankAccountId: other.bankAccountId }),
         /row-level security/,
       );
+    });
+
+    it("refuses an expense that uses another user's category", async () => {
       await assertDatabaseRefuses(
-        addVersion(owner, expenseId, { categoryId: other.categoryId }),
+        asUser(owner, (tx) =>
+          tx.insert(expenses).values(expenseFor(owner, { categoryId: other.categoryId })),
+        ),
         /row-level security/,
       );
     });

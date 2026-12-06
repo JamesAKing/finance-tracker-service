@@ -26,17 +26,26 @@ const RENT_ID = FAKE_EXPENSE_ID;
 const BOILER_ID = "4e5f6071-8293-4da4-9eb5-d6e7f8091a2b";
 
 const rent = expenseRecord(RENT_ID);
-const boilerRepair = expenseRecord(BOILER_ID, [
-  versionRecord({
-    name: "Boiler repair",
-    amountMinor: 20_000,
-    frequency: null,
-    anchorDate: date("2026-11-20"),
-    effectiveFrom: date("2026-11-20"),
-  }),
-]);
+const boilerRepair = expenseRecord(
+  BOILER_ID,
+  [
+    versionRecord({
+      amountMinor: 20_000,
+      frequency: null,
+      anchorDate: date("2026-11-20"),
+      effectiveFrom: date("2026-11-20"),
+    }),
+  ],
+  { name: "Boiler repair" },
+);
 
-const fake = createFakeExpenses([rent, boilerRepair]);
+const archivedGym = expenseRecord("5f607182-93a4-4eb5-8fc6-e7f8091a2b3c", undefined, {
+  name: "Gym",
+  archived: true,
+  archivedAt: new Date("2026-11-01T09:00:00.000Z"),
+});
+
+const fake = createFakeExpenses([rent, boilerRepair, archivedGym]);
 const auth = createFakeAuth().options;
 const idempotencyKeys = createFakeIdempotencyKeys();
 
@@ -65,7 +74,15 @@ after(() => {
 
 beforeEach(() => {
   idempotencyKeys.entries.clear();
-  for (const method of [fake.forUser, fake.list, fake.find, fake.create]) {
+  for (const method of [
+    fake.forUser,
+    fake.list,
+    fake.find,
+    fake.create,
+    fake.update,
+    fake.archive,
+    fake.restore,
+  ]) {
     method.mock.resetCalls();
   }
 });
@@ -206,7 +223,6 @@ describe("GET /api/expenses/{id}", () => {
     assert.deepEqual(body.nextDueDates, ["2027-01-01", "2027-02-01", "2027-03-01"]);
     assert.deepEqual(body.current, {
       version: 1,
-      name: "Rent",
       amountMinor: 95_000,
       frequency: { count: 1, unit: "month" },
       anchorDate: "2026-01-01",
@@ -214,9 +230,10 @@ describe("GET /api/expenses/{id}", () => {
       effectiveFrom: "2026-01-01",
       effectiveTo: null,
       bankAccount: CURRENT_ACCOUNT,
-      category: HOUSING,
       createdAt: "2026-01-01T09:00:00.000Z",
     });
+    assert.equal(body.name, "Rent");
+    assert.deepEqual(body.category, HOUSING);
     assert.equal((body.versions as unknown[]).length, 1);
   });
 
@@ -263,9 +280,9 @@ describe("POST /api/expenses", () => {
       detail: "Start date must be on or before the next due date",
     },
     {
-      name: "an end date before the next due date",
-      body: { ...monthlyRent, endDate: "2026-12-31" },
-      detail: "End date must be on or after the next due date",
+      name: "an end date before the start date",
+      body: { ...monthlyRent, startDate: "2026-12-01", endDate: "2026-11-30" },
+      detail: "End date must be on or after the start date",
     },
     {
       name: "a recurring expense with no frequency",
@@ -332,3 +349,108 @@ describe("POST /api/expenses", () => {
     assert.equal(fake.create.mock.callCount(), 1);
   });
 });
+
+const ARCHIVED_ID = archivedGym.id;
+
+describe("POST /api/expenses/{id}/update", () => {
+  const send = (id: string, body: unknown) =>
+    fetch(`${baseUrl}/${id}/update`, {
+      method: "POST",
+      headers: signedInWithCsrf,
+      body: JSON.stringify(body),
+    });
+
+  const { type: _, ...rentValues } = monthlyRent;
+  const priceRise = { ...rentValues, from: "2027-04-01", amountMinor: 99_000 };
+
+  it("saves the whole form from the date and returns 204", async () => {
+    const res = await send(RENT_ID, { ...priceRise, endDate: "2027-12-01" });
+
+    assert.equal(res.status, 204);
+    const [id, update] = fake.update.mock.calls[0]?.arguments ?? [];
+    assert.equal(id, RENT_ID);
+    assert.equal(String(update?.from), "2027-04-01");
+    assert.equal(update?.amountMinor, 99_000);
+    assert.equal(String(update?.endDate), "2027-12-01");
+  });
+
+  it("returns 400 for an end date before the from date", async () => {
+    const res = await send(RENT_ID, { ...priceRise, endDate: "2027-03-31" });
+
+    assert.equal(res.status, 400);
+    assert.equal(
+      ((await res.json()) as { detail: string }).detail,
+      "End date must be on or after the start date",
+    );
+    assert.equal(fake.update.mock.callCount(), 0);
+  });
+
+  it("uses the expense's own type: a one-off can't get a frequency", async () => {
+    const res = await send(BOILER_ID, priceRise);
+
+    assert.equal(res.status, 400);
+    assert.equal(fake.update.mock.callCount(), 0);
+  });
+
+  it("returns 400 without a from date", async () => {
+    const { from: _from, ...noDate } = priceRise;
+    const res = await send(RENT_ID, noDate);
+
+    assert.equal(res.status, 400);
+  });
+
+  it("returns 409 for an archived expense", async () => {
+    const res = await send(ARCHIVED_ID, priceRise);
+
+    assert.equal(res.status, 409);
+    assert.equal(fake.update.mock.callCount(), 0);
+  });
+
+  it("returns 404 for an expense the user can't see", async () => {
+    const res = await send(MISSING_EXPENSE_ID, priceRise);
+
+    assert.equal(res.status, 404);
+  });
+
+  it("returns 400 with a clear message for an archived category", async () => {
+    fake.update.mock.mockImplementationOnce(async () => ({ refused: "category-archived" }));
+
+    const res = await send(RENT_ID, priceRise);
+
+    assert.equal(res.status, 400);
+    assert.equal(
+      ((await res.json()) as { detail: string }).detail,
+      "Category is archived. Choose an active category",
+    );
+  });
+
+  it("returns 403 without a CSRF token", async () => {
+    const res = await fetch(`${baseUrl}/${RENT_ID}/update`, {
+      method: "POST",
+      headers: { ...signedIn, "Content-Type": "application/json" },
+      body: JSON.stringify(priceRise),
+    });
+
+    assert.equal(res.status, 403);
+  });
+});
+
+for (const action of ["archive", "restore"] as const) {
+  describe(`POST /api/expenses/{id}/${action}`, () => {
+    const send = (id: string) =>
+      fetch(`${baseUrl}/${id}/${action}`, { method: "POST", headers: signedInWithCsrf });
+
+    it("returns 204", async () => {
+      const res = await send(RENT_ID);
+
+      assert.equal(res.status, 204);
+      assert.deepEqual(fake[action].mock.calls[0]?.arguments, [RENT_ID]);
+    });
+
+    it("returns 404 for an expense the user can't see", async () => {
+      const res = await send(MISSING_EXPENSE_ID);
+
+      assert.equal(res.status, 404);
+    });
+  });
+}

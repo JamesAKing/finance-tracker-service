@@ -657,6 +657,84 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /expenses/{expenseId}/update:
+    parameters:
+      - $ref: "#/components/parameters/ExpenseId"
+    post:
+      operationId: updateExpense
+      summary: Update an expense from a date
+      description: A command. Saves the whole form. Stop is an update with today's date as the end date.
+      tags: [expenses]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseUpdateInput"
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The expense is archived. Restore it first
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /expenses/{expenseId}/archive:
+    parameters:
+      - $ref: "#/components/parameters/ExpenseId"
+    post:
+      operationId: archiveExpense
+      summary: Archive an expense
+      description: A command. Removes the expense from every total, past months too. Archiving twice is fine.
+      tags: [expenses]
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /expenses/{expenseId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/ExpenseId"
+    post:
+      operationId: restoreExpense
+      summary: Restore an archived expense
+      description: A command. Restoring an active expense is fine.
+      tags: [expenses]
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     sessionCookie:
@@ -887,7 +965,7 @@ components:
         endDate:
           type: string
           format: date
-          description: Optional, recurring only. The last day a payment can be due. Must be on or after the next due date
+          description: Optional, recurring only. The last day a payment can be due. Must be on or after the start date
         bankAccountId:
           type: string
           format: uuid
@@ -896,6 +974,48 @@ components:
           type: string
           format: uuid
           description: Must be an active category
+
+    ExpenseUpdateInput:
+      type: object
+      additionalProperties: false
+      description:
+        The whole form. Name and category change for every month. The other values apply from
+        `from`
+      required: [from, name, amountMinor, nextDueDate, bankAccountId, categoryId]
+      properties:
+        from:
+          type: string
+          format: date
+          description:
+            The date the change starts. If a version already starts on this date, the update
+            replaces it
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "\\S"
+          description: Must contain at least one character that is not a space
+        amountMinor:
+          $ref: "#/components/schemas/AmountMinor"
+        frequency:
+          $ref: "#/components/schemas/Frequency"
+          description: Required for a recurring expense. Not allowed for a one-off
+        nextDueDate:
+          type: string
+          format: date
+          description: A date a payment is due. Every due date counts from this one
+        endDate:
+          type: string
+          format: date
+          description: Optional, recurring only. Must be on or after `from`. Leave it out for no end date
+        bankAccountId:
+          type: string
+          format: uuid
+          description: Must be active, unless the expense already uses it
+        categoryId:
+          type: string
+          format: uuid
+          description: Must be active, unless the expense already uses it
 
     NamedReference:
       type: object
@@ -916,7 +1036,6 @@ components:
       required:
         [
           version,
-          name,
           amountMinor,
           frequency,
           anchorDate,
@@ -924,15 +1043,12 @@ components:
           effectiveFrom,
           effectiveTo,
           bankAccount,
-          category,
           createdAt,
         ]
       properties:
         version:
           type: integer
           minimum: 1
-        name:
-          type: string
         amountMinor:
           $ref: "#/components/schemas/AmountMinor"
         frequency:
@@ -955,8 +1071,6 @@ components:
           format: date
           description: The last day this version applies. Null while it has no end
         bankAccount:
-          $ref: "#/components/schemas/NamedReference"
-        category:
           $ref: "#/components/schemas/NamedReference"
         createdAt:
           type: string
@@ -1072,13 +1186,18 @@ components:
     ExpenseDetail:
       type: object
       additionalProperties: false
-      required: [id, type, status, archivedAt, createdAt, current, versions, nextDueDates]
+      required:
+        [id, type, name, category, status, archivedAt, createdAt, current, versions, nextDueDates]
       properties:
         id:
           type: string
           format: uuid
         type:
           $ref: "#/components/schemas/ExpenseType"
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/NamedReference"
         status:
           $ref: "#/components/schemas/ExpenseStatus"
         archivedAt:

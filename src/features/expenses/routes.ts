@@ -8,9 +8,11 @@ import { createIdempotent } from "../idempotency/idempotent.ts";
 import { nextDueDates } from "./due-dates.ts";
 import { currentVersion, monthlyView, statusOf } from "./expense-views.ts";
 import type {
-  CreateExpenseRefusal,
+  ChoiceRefusal,
   ExpenseRecord,
   ExpenseRepository,
+  ExpenseType,
+  ExpenseUpdate,
   ExpenseVersionRecord,
   NewExpense,
 } from "./expenses-repository.ts";
@@ -24,7 +26,7 @@ export type ExpensesRouterOptions = {
 
 const NEXT_DUE_DATE_COUNT = 3;
 
-const refusalMessages: Record<CreateExpenseRefusal, string> = {
+const refusalMessages: Record<ChoiceRefusal, string> = {
   "bank-account-not-found": "Bank account not found",
   "bank-account-archived": "Bank account is archived. Choose an active bank account",
   "category-not-found": "Category not found",
@@ -41,33 +43,51 @@ function expenseNotFound() {
   return new HttpError(404, "Expense not found");
 }
 
-function toNewExpense(input: Schemas["ExpenseInput"]): NewExpense {
-  const anchorDate = Temporal.PlainDate.from(input.nextDueDate);
-  const effectiveFrom = input.startDate ? Temporal.PlainDate.from(input.startDate) : anchorDate;
+function expenseArchived() {
+  return new HttpError(409, "This expense is archived. Restore it before updating it");
+}
+
+type ValuesInput = Pick<
+  Schemas["ExpenseUpdateInput"],
+  "name" | "amountMinor" | "frequency" | "nextDueDate" | "endDate" | "bankAccountId" | "categoryId"
+>;
+
+function toValues(type: ExpenseType, input: ValuesInput, start: Temporal.PlainDate) {
   const endDate = input.endDate ? Temporal.PlainDate.from(input.endDate) : null;
-  const recurring = input.type === "recurring";
+  const recurring = type === "recurring";
 
   if (recurring && !input.frequency) throw badRequest("A recurring expense needs a frequency");
   if (!recurring && input.frequency) throw badRequest("A one-off expense has no frequency");
   if (!recurring && endDate) throw badRequest("A one-off expense has no end date");
-  if (compare(effectiveFrom, anchorDate) > 0) {
-    throw badRequest("Start date must be on or before the next due date");
-  }
-  if (endDate && compare(endDate, anchorDate) < 0) {
-    throw badRequest("End date must be on or after the next due date");
+  if (endDate && compare(endDate, start) < 0) {
+    throw badRequest("End date must be on or after the start date");
   }
 
   return {
-    type: input.type,
     name: input.name,
     amountMinor: input.amountMinor,
     frequency: input.frequency ?? null,
-    anchorDate,
+    anchorDate: Temporal.PlainDate.from(input.nextDueDate),
     endDate,
-    effectiveFrom,
     bankAccountId: input.bankAccountId,
     categoryId: input.categoryId,
   };
+}
+
+function toNewExpense(input: Schemas["ExpenseInput"]): NewExpense {
+  const anchorDate = Temporal.PlainDate.from(input.nextDueDate);
+  const effectiveFrom = input.startDate ? Temporal.PlainDate.from(input.startDate) : anchorDate;
+
+  if (compare(effectiveFrom, anchorDate) > 0) {
+    throw badRequest("Start date must be on or before the next due date");
+  }
+
+  return { type: input.type, effectiveFrom, ...toValues(input.type, input, effectiveFrom) };
+}
+
+function toUpdate(type: ExpenseType, input: Schemas["ExpenseUpdateInput"]): ExpenseUpdate {
+  const from = Temporal.PlainDate.from(input.from);
+  return { from, ...toValues(type, input, from) };
 }
 
 const dateOrNull = (date: Temporal.PlainDate | null) => (date === null ? null : String(date));
@@ -75,7 +95,6 @@ const dateOrNull = (date: Temporal.PlainDate | null) => (date === null ? null : 
 function toVersion(version: ExpenseVersionRecord): Schemas["ExpenseVersion"] {
   return {
     version: version.version,
-    name: version.name,
     amountMinor: version.amountMinor,
     frequency: version.frequency,
     anchorDate: String(version.anchorDate),
@@ -83,7 +102,6 @@ function toVersion(version: ExpenseVersionRecord): Schemas["ExpenseVersion"] {
     effectiveFrom: String(version.effectiveFrom),
     effectiveTo: dateOrNull(version.effectiveTo),
     bankAccount: version.bankAccount,
-    category: version.category,
     createdAt: version.createdAt.toISOString(),
   };
 }
@@ -95,12 +113,12 @@ function toSummary(expense: ExpenseRecord, today: Temporal.PlainDate): Schemas["
   return {
     id: expense.id,
     type: expense.type,
-    name: version.name,
+    name: expense.name,
     amountMinor: version.amountMinor,
     frequency: version.frequency,
     endDate: dateOrNull(version.endDate),
     bankAccount: version.bankAccount,
-    category: version.category,
+    category: expense.category,
     status: statusOf(expense, today),
     nextDueDate: dateOrNull(nextDueDate ?? null),
     archivedAt: expense.archivedAt?.toISOString() ?? null,
@@ -119,11 +137,11 @@ function toMonthlyExpense(
   return {
     id: expense.id,
     type: expense.type,
-    name: version.name,
+    name: expense.name,
     amountMinor: version.amountMinor,
     frequency: version.frequency,
     bankAccount: version.bankAccount,
-    category: version.category,
+    category: expense.category,
     monthTotalMinor: totalMinor,
     paymentCount,
   };
@@ -133,6 +151,8 @@ function toDetail(expense: ExpenseRecord, today: Temporal.PlainDate): Schemas["E
   return {
     id: expense.id,
     type: expense.type,
+    name: expense.name,
+    category: expense.category,
     status: statusOf(expense, today),
     archivedAt: expense.archivedAt?.toISOString() ?? null,
     createdAt: expense.createdAt.toISOString(),
@@ -197,6 +217,45 @@ export function createExpensesRouter({
       if (!expense) throw expenseNotFound();
 
       res.json(toDetail(expense, todayFor(res)));
+    },
+  );
+
+  router.post(
+    "/:expenseId/update",
+    async (req: ApiRequest<"updateExpense">, res: ApiResponse<"updateExpense">) => {
+      const userExpenses = forCurrentUser(res);
+      const expense = await userExpenses.find(req.params.expenseId);
+      if (!expense) throw expenseNotFound();
+      if (expense.archived) throw expenseArchived();
+
+      const result = await userExpenses.update(expense.id, toUpdate(expense.type, req.body));
+      if ("refused" in result) {
+        if (result.refused === "not-found") throw expenseNotFound();
+        if (result.refused === "archived") throw expenseArchived();
+        throw badRequest(refusalMessages[result.refused]);
+      }
+
+      res.status(204).end();
+    },
+  );
+
+  router.post(
+    "/:expenseId/archive",
+    async (req: ApiRequest<"archiveExpense">, res: ApiResponse<"archiveExpense">) => {
+      const found = await forCurrentUser(res).archive(req.params.expenseId);
+      if (!found) throw expenseNotFound();
+
+      res.status(204).end();
+    },
+  );
+
+  router.post(
+    "/:expenseId/restore",
+    async (req: ApiRequest<"restoreExpense">, res: ApiResponse<"restoreExpense">) => {
+      const found = await forCurrentUser(res).restore(req.params.expenseId);
+      if (!found) throw expenseNotFound();
+
+      res.status(204).end();
     },
   );
 
