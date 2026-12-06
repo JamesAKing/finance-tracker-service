@@ -13,18 +13,23 @@ import type { BankAccountRepository } from "./features/bank-accounts/bank-accoun
 import { createBankAccountsRouter } from "./features/bank-accounts/routes.ts";
 import type { CategoryRepository } from "./features/categories/categories-repository.ts";
 import { createCategoriesRouter } from "./features/categories/routes.ts";
+import type { ExpenseRepository } from "./features/expenses/expenses-repository.ts";
+import { createExpensesRouter } from "./features/expenses/routes.ts";
 import type { IdempotencyRepository } from "./features/idempotency/idempotency-repository.ts";
 import { requireCsrf } from "./middleware/require-csrf.ts";
 import { setSecureHeaders } from "./security-headers.ts";
+import { type Clock, utcClock } from "./time/today.ts";
 
 type CreateAppOptions = {
   db: Database;
   auth: AuthRouterOptions;
   bankAccounts: BankAccountRepository;
   categories: CategoryRepository;
+  expenses: ExpenseRepository;
   idempotencyKeys: IdempotencyRepository;
   requireAuth: RequestHandler;
   trustProxyHops?: number;
+  clock?: Clock;
 };
 
 export default function createApp({
@@ -32,9 +37,11 @@ export default function createApp({
   auth,
   bankAccounts,
   categories,
+  expenses,
   idempotencyKeys,
   requireAuth,
   trustProxyHops = 0,
+  clock = utcClock,
 }: CreateAppOptions) {
   const app = express();
 
@@ -75,6 +82,8 @@ export default function createApp({
   );
 
   app.use("/api/categories", createCategoriesRouter({ requireAuth, categories, idempotencyKeys }));
+
+  app.use("/api/expenses", createExpensesRouter({ requireAuth, expenses, idempotencyKeys, clock }));
 
   app.use(problemHandlers);
 

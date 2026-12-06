@@ -265,6 +265,7 @@ test.
 - `dueDatesIn(version, from, to)`: the due dates of one version between two dates, both
   included.
 - `monthTotal(expense, month)`: the payments in a month and their total, in pence.
+- `nextDueDates(expense, from, count)`: the next payments on or after a date.
 
 The rules:
 
@@ -281,6 +282,36 @@ The rules:
 - **Ad hoc:** due once, on its anchor date.
 
 `due-dates.test.ts` covers each rule.
+
+## Expenses API
+
+| Endpoint                              | What it gives                                                               |
+| ------------------------------------- | --------------------------------------------------------------------------- |
+| `POST /expenses`                      | Creates an expense and its version 1                                        |
+| `GET /expenses/monthly?month=YYYY-MM` | Monthly costs: expenses with a payment due that month, with the month total |
+| `GET /expenses?status=active          | archived`                                                                   | All costs: every expense with its current values, status and next due date |
+| `GET /expenses/{id}`                  | One expense with all its versions and the next 3 due dates                  |
+
+Rules for creating:
+
+- The browser only sends what the user chose. The service fills in the rest.
+- `nextDueDate` becomes the anchor date. Without `startDate`, the expense starts on the
+  anchor date. A start date after the anchor date is refused.
+- `endDate` is optional and only for recurring expenses. It can't be before the anchor date.
+- Recurring expenses need a `frequency`. One-offs (`ad_hoc`) can't have one.
+- The bank account and category must be active. An archived or unknown one gets a 400 with a
+  clear message.
+
+**Today's date.** The service works it out, never the browser. `src/time/today.ts` has one
+`Clock` with `today(userId)`, in UTC for now. A time zone per user would only change this
+function. `createApp` takes the clock, so tests use `fixedClock("2026-12-06")`.
+
+**Current version** (all costs and detail): the latest version that started on or before today,
+or the first version if none has started yet. **Monthly costs** show the latest version that
+applies in that month.
+
+**Status:** `active` with no end date, `ending` until the end date has passed, then `ended`.
+A one-off is `active` until its date, then `ended`.
 
 ## Scripts
 
@@ -459,6 +490,7 @@ It is safe to run again. It only creates or changes what is missing.
 | ------------- | -------------------------------------------------------------------------------------------------- |
 | Bank accounts | `POST /bank-accounts`, `POST /bank-accounts/{id}/archive` (one archived)                           |
 | Categories    | `POST /categories`, `POST /categories/{id}/archive` (one archived). The defaults come from sign-in |
+| Expenses      | `POST /expenses`: monthly, yearly, every 6 weeks, one with an end date and a one-off               |
 
 When a feature adds data, add a section to `scripts/seed/` and a row here. Use `api.create`
 for creates: it sends a new `Idempotency-Key` and returns the new ID from `Location`.

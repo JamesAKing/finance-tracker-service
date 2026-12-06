@@ -8,6 +8,7 @@ import { createSessionRepository } from "./features/auth/session-repository.ts";
 import { createUserRepository } from "./features/auth/user-repository.ts";
 import { createBankAccountRepository } from "./features/bank-accounts/bank-accounts-repository.ts";
 import { createCategoryRepository } from "./features/categories/categories-repository.ts";
+import { createExpenseRepository } from "./features/expenses/expenses-repository.ts";
 import { createIdempotencyRepository } from "./features/idempotency/idempotency-repository.ts";
 
 let config: Config;
@@ -55,6 +56,7 @@ const app = createApp({
   },
   bankAccounts: createBankAccountRepository(db),
   categories: createCategoryRepository(db),
+  expenses: createExpenseRepository(db),
   idempotencyKeys: createIdempotencyRepository(db),
   requireAuth: createRequireAuth(sessions),
   trustProxyHops: config.trustProxyHops,

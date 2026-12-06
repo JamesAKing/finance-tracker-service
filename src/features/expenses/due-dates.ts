@@ -114,3 +114,23 @@ export function monthTotal(expense: ExpenseSchedule, month: Temporal.PlainYearMo
     payments,
   };
 }
+
+function searchEnd(version: VersionSchedule, from: Temporal.PlainDate, count: number) {
+  if (!version.frequency) return version.anchorDate;
+
+  const { count: step, unit } = version.frequency;
+  return from.add({ [`${unit}s`]: step * (count + 1) });
+}
+
+export function nextDueDates(
+  expense: ExpenseSchedule,
+  from: Temporal.PlainDate,
+  count: number,
+): Temporal.PlainDate[] {
+  if (expense.archived) return [];
+
+  return expense.versions
+    .flatMap((version) => dueDatesIn(version, from, searchEnd(version, from, count)))
+    .sort(compare)
+    .slice(0, count);
+}

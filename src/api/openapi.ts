@@ -376,6 +376,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all of the signed-in user's expenses (all costs)
+         * @description Every expense, not tied to a month, with its current values.
+         */
+        get: operations["listExpenses"];
+        put?: never;
+        /**
+         * Create an expense for the signed-in user
+         * @description A command. Returns no body. The Location header gives the new expense's URL. Safe to retry with the same `Idempotency-Key`. A retry gets the first response and creates nothing new.
+         */
+        post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/monthly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the expenses due in a month (monthly costs)
+         * @description The expenses that are not archived and have at least one payment due in the month. Each row shows the latest version that applies in the month, and the month total of its payments.
+         */
+        get: operations["listMonthlyExpenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/{expenseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        /** Get an expense with its versions and next due dates */
+        get: operations["getExpense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -457,6 +520,144 @@ export interface components {
             newValue: string | null;
             /** Format: date-time */
             changedAt: string;
+        };
+        /**
+         * @description Fixed for the life of the expense
+         * @enum {string}
+         */
+        ExpenseType: "recurring" | "ad_hoc";
+        /**
+         * @description `ending` when the end date has not passed yet, `ended` when it has. A one-off is `active` until its date, then `ended`
+         * @enum {string}
+         */
+        ExpenseStatus: "active" | "ending" | "ended";
+        Frequency: {
+            count: number;
+            /** @enum {string} */
+            unit: "week" | "month" | "year";
+        };
+        /** @description Whole pence, so 9500 is £95.00 */
+        AmountMinor: number;
+        ExpenseInput: {
+            type: components["schemas"]["ExpenseType"];
+            /** @description Must contain at least one character that is not a space */
+            name: string;
+            amountMinor: components["schemas"]["AmountMinor"];
+            /** @description Required for a recurring expense. Not allowed for a one-off */
+            frequency?: components["schemas"]["Frequency"];
+            /**
+             * Format: date
+             * @description The next date a payment is due. Every due date counts from this one
+             */
+            nextDueDate: string;
+            /**
+             * Format: date
+             * @description Optional. Must be on or before the next due date. Leave it out to start on the next due date
+             */
+            startDate?: string;
+            /**
+             * Format: date
+             * @description Optional, recurring only. The last day a payment can be due. Must be on or after the next due date
+             */
+            endDate?: string;
+            /**
+             * Format: uuid
+             * @description Must be an active bank account
+             */
+            bankAccountId: string;
+            /**
+             * Format: uuid
+             * @description Must be an active category
+             */
+            categoryId: string;
+        };
+        NamedReference: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived: boolean;
+        };
+        ExpenseVersion: {
+            version: number;
+            name: string;
+            amountMinor: components["schemas"]["AmountMinor"];
+            frequency: components["schemas"]["Frequency"] | null;
+            /**
+             * Format: date
+             * @description A due date. Every other due date counts from this one
+             */
+            anchorDate: string;
+            /** Format: date */
+            endDate: string | null;
+            /**
+             * Format: date
+             * @description The first day this version applies
+             */
+            effectiveFrom: string;
+            /**
+             * Format: date
+             * @description The last day this version applies. Null while it has no end
+             */
+            effectiveTo: string | null;
+            bankAccount: components["schemas"]["NamedReference"];
+            category: components["schemas"]["NamedReference"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ExpenseSummary: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ExpenseType"];
+            name: string;
+            amountMinor: components["schemas"]["AmountMinor"];
+            frequency: components["schemas"]["Frequency"] | null;
+            /** Format: date */
+            endDate: string | null;
+            bankAccount: components["schemas"]["NamedReference"];
+            category: components["schemas"]["NamedReference"];
+            status: components["schemas"]["ExpenseStatus"];
+            /**
+             * Format: date
+             * @description The next payment on or after today. Null when there is none, or the expense is archived
+             */
+            nextDueDate: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MonthlyExpense: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ExpenseType"];
+            name: string;
+            amountMinor: components["schemas"]["AmountMinor"];
+            frequency: components["schemas"]["Frequency"] | null;
+            bankAccount: components["schemas"]["NamedReference"];
+            category: components["schemas"]["NamedReference"];
+            /** @description The sum of the payments due in the month, each at the price on its due date */
+            monthTotalMinor: number;
+            paymentCount: number;
+        };
+        MonthlyExpenses: {
+            /** @description The month used, as YYYY-MM */
+            month: string;
+            expenses: components["schemas"]["MonthlyExpense"][];
+        };
+        ExpenseDetail: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ExpenseType"];
+            status: components["schemas"]["ExpenseStatus"];
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            current: components["schemas"]["ExpenseVersion"];
+            /** @description Every version, oldest first */
+            versions: components["schemas"]["ExpenseVersion"][];
+            /** @description Up to 3 payments on or after today. Empty when the expense is archived */
+            nextDueDates: string[];
         };
     };
     responses: {
@@ -596,6 +797,7 @@ export interface components {
     parameters: {
         BankAccountId: string;
         CategoryId: string;
+        ExpenseId: string;
         /** @description A new random value, such as a UUID, for each thing the user creates. Send the same value on every retry of that create. Keys last 24 hours. */
         IdempotencyKey: string;
     };
@@ -1125,6 +1327,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryChange"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listExpenses: {
+        parameters: {
+            query?: {
+                /** @description Only return expenses that are active or archived. Leave it out to return all of them */
+                status?: "active" | "archived";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user's expenses, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseSummary"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createExpense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A new random value, such as a UUID, for each thing the user creates. Send the same value on every retry of that create. Keys last 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    Location: components["headers"]["ResourceLocation"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["IdempotencyKeyInProgress"];
+            422: components["responses"]["IdempotencyKeyReused"];
+        };
+    };
+    listMonthlyExpenses: {
+        parameters: {
+            query?: {
+                /** @description The month, as YYYY-MM. Leave it out for the current month */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month used and its expenses, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyExpenses"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: components["parameters"]["ExpenseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expense */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDetail"];
                 };
             };
             400: components["responses"]["BadRequest"];
