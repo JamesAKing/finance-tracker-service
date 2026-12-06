@@ -163,8 +163,13 @@ describe("GET /api/expenses/monthly", () => {
     const res = await get("/monthly");
 
     assert.equal(res.status, 200);
-    const body = (await res.json()) as { month: string; expenses: { id: string }[] };
+    const body = (await res.json()) as {
+      month: string;
+      summary: { period: string };
+      expenses: { id: string }[];
+    };
     assert.equal(body.month, "2026-12");
+    assert.equal(body.summary.period, "current");
     assert.deepEqual(
       body.expenses.map((expense) => expense.id),
       [RENT_ID],
@@ -177,6 +182,13 @@ describe("GET /api/expenses/monthly", () => {
 
     assert.deepEqual(await res.json(), {
       month: "2026-11",
+      summary: {
+        period: "past",
+        totalMinor: 95_000 + 20_000,
+        previousTotalMinor: 95_000,
+        stillToPayMinor: 0,
+        nextDue: null,
+      },
       expenses: [
         {
           id: RENT_ID,

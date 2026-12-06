@@ -317,6 +317,18 @@ Rules for updating:
 `Clock` with `today(userId)`, in UTC for now. A time zone per user would only change this
 function. `createApp` takes the clock, so tests use `fixedClock("2026-12-06")`.
 
+**Month summary.** `GET /expenses/monthly` also returns `summary`, the figures for the
+summary cards (`month-summary.ts`). Archived expenses are left out.
+
+| Field                | Past month                 | Current month                           | Future month                 |
+| -------------------- | -------------------------- | --------------------------------------- | ---------------------------- |
+| `totalMinor`         | Every payment in the month | Same                                    | Same                         |
+| `previousTotalMinor` | The month before's total   | Same                                    | Same                         |
+| `stillToPayMinor`    | 0                          | Payments due today and later            | The total                    |
+| `nextDue`            | null                       | The next date with payments, from today | The first date with payments |
+
+`nextDue` lists every expense due on that date. It is null when the month has none left.
+
 **Current version** (all costs and detail): the latest version that started on or before today,
 or the first version if none has started yet. **Monthly costs** show the latest version that
 applies in that month.

@@ -719,7 +719,35 @@ export interface components {
         MonthlyExpenses: {
             /** @description The month used, as YYYY-MM */
             month: string;
+            summary: components["schemas"]["MonthSummary"];
             expenses: components["schemas"]["MonthlyExpense"][];
+        };
+        /** @description The figures for the summary cards. Archived expenses are left out */
+        MonthSummary: {
+            /**
+             * @description Whether the month is before, the same as or after the current month
+             * @enum {string}
+             */
+            period: "past" | "current" | "future";
+            /** @description Every payment due in the month, in pence */
+            totalMinor: number;
+            /** @description The same total for the month before */
+            previousTotalMinor: number;
+            /** @description Past month 0. Current month, payments due today and later. Future month, the total */
+            stillToPayMinor: number;
+            /** @description Past month null. Current month, the next date with payments, from today. Future month, the first date with payments. Null when the month has none left */
+            nextDue: components["schemas"]["NextDue"] | null;
+        };
+        NextDue: {
+            /** Format: date */
+            date: string;
+            totalMinor: number;
+            expenses: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                amountMinor: components["schemas"]["AmountMinor"];
+            }[];
         };
         ExpenseDetail: {
             /** Format: uuid */
