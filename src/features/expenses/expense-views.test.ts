@@ -82,4 +82,61 @@ describe("monthlyView", () => {
 
     assert.equal(monthlyView(archived, month("2026-03")), undefined);
   });
+
+  describe("spread costs", () => {
+    const carInsurance = expenseRecord(EXPENSE_ID, [
+      versionRecord({
+        amountMinor: 48_000,
+        frequency: { count: 1, unit: "year" },
+        anchorDate: date("2027-03-01"),
+        effectiveFrom: date("2026-03-01"),
+        endDate: date("2028-03-01"),
+      }),
+    ]);
+
+    it("shows the monthly share in every month, with the anchor's day as its date", () => {
+      for (const value of ["2026-03", "2026-12", "2027-03"]) {
+        const view = monthlyView(carInsurance, month(value));
+
+        assert.equal(view?.spread, true);
+        assert.equal(view?.totalMinor, 4_000);
+        assert.equal(view?.paymentCount, 1);
+        assert.deepEqual(view?.dueDates.map(String), [`${value}-01`]);
+      }
+    });
+
+    it("shows nothing before the start date or after the end date", () => {
+      assert.equal(monthlyView(carInsurance, month("2026-02")), undefined);
+      assert.equal(monthlyView(carInsurance, month("2028-04")), undefined);
+    });
+
+    it("uses the new price's share from the month it applies", () => {
+      const rise = expenseRecord(EXPENSE_ID, [
+        versionRecord({
+          amountMinor: 48_000,
+          frequency: { count: 1, unit: "year" },
+          anchorDate: date("2027-03-01"),
+          effectiveFrom: date("2026-03-01"),
+          effectiveTo: date("2027-02-28"),
+        }),
+        versionRecord({
+          version: 2,
+          amountMinor: 60_000,
+          frequency: { count: 1, unit: "year" },
+          anchorDate: date("2027-03-01"),
+          effectiveFrom: date("2027-03-01"),
+        }),
+      ]);
+
+      assert.equal(monthlyView(rise, month("2027-02"))?.totalMinor, 4_000);
+      assert.equal(monthlyView(rise, month("2027-03"))?.totalMinor, 5_000);
+    });
+
+    it("keeps monthly costs as real payments", () => {
+      const view = monthlyView(expenseRecord(EXPENSE_ID), month("2026-03"));
+
+      assert.equal(view?.spread, false);
+      assert.equal(view?.totalMinor, 95_000);
+    });
+  });
 });

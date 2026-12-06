@@ -134,7 +134,7 @@ function toMonthlyExpense(
   const view = monthlyView(expense, month);
   if (!view) return undefined;
 
-  const { version, totalMinor, paymentCount, dueDates } = view;
+  const { version, totalMinor, paymentCount, dueDates, spread } = view;
   return {
     id: expense.id,
     type: expense.type,
@@ -146,6 +146,7 @@ function toMonthlyExpense(
     monthTotalMinor: totalMinor,
     paymentCount,
     dueDates: dueDates.map(String),
+    spread,
   };
 }
 

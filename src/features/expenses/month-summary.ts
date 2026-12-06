@@ -1,4 +1,5 @@
 import { monthTotal } from "./due-dates.ts";
+import { monthlyView } from "./expense-views.ts";
 import type { ExpenseRecord } from "./expenses-repository.ts";
 
 export type MonthPeriod = "past" | "current" | "future";
@@ -22,11 +23,20 @@ export type MonthSummary = {
 const compareDates = (a: Temporal.PlainDate, b: Temporal.PlainDate) =>
   Temporal.PlainDate.compare(a, b);
 
-function paymentsIn(expenses: ExpenseRecord[], month: Temporal.PlainYearMonth): DuePayment[] {
+function amountsDue(expense: ExpenseRecord, month: Temporal.PlainYearMonth): DuePayment[] {
+  const view = monthlyView(expense, month);
+  if (!view) return [];
+
+  const { id, name } = expense;
+  if (view.spread) {
+    return view.dueDates.map((dueDate) => ({ id, name, dueDate, amountMinor: view.totalMinor }));
+  }
+  return monthTotal(expense, month).payments.map((payment) => ({ id, name, ...payment }));
+}
+
+function amountsDueIn(expenses: ExpenseRecord[], month: Temporal.PlainYearMonth) {
   return expenses
-    .flatMap(({ id, name, ...expense }) =>
-      monthTotal(expense, month).payments.map((payment) => ({ id, name, ...payment })),
-    )
+    .flatMap((expense) => amountsDue(expense, month))
     .sort((a, b) => compareDates(a.dueDate, b.dueDate));
 }
 
@@ -57,7 +67,7 @@ export function monthSummary(
   month: Temporal.PlainYearMonth,
   today: Temporal.PlainDate,
 ): MonthSummary {
-  const payments = paymentsIn(expenses, month);
+  const payments = amountsDueIn(expenses, month);
   const period = periodOf(month, today);
   const notYetPaid =
     period === "current"
@@ -67,7 +77,7 @@ export function monthSummary(
   return {
     period,
     totalMinor: sum(payments),
-    previousTotalMinor: sum(paymentsIn(expenses, month.subtract({ months: 1 }))),
+    previousTotalMinor: sum(amountsDueIn(expenses, month.subtract({ months: 1 }))),
     stillToPayMinor: period === "past" ? 0 : sum(notYetPaid),
     nextDue: period === "past" ? null : firstDue(notYetPaid),
   };
