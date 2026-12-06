@@ -256,6 +256,32 @@ Java program, so `scripts/generate-client.ts` runs its official Docker image ins
 needing Java installed. You only need Docker running. The image version is pinned in that
 script. Never edit the generated files: change the spec and regenerate.
 
+## Due dates
+
+`src/features/expenses/due-dates.ts` works out when expenses are due. It uses
+`Temporal.PlainDate`, which is built into Node 26. It has no database code, so it is easy to
+test.
+
+- `dueDatesIn(version, from, to)`: the due dates of one version between two dates, both
+  included.
+- `monthTotal(expense, month)`: the payments in a month and their total, in pence.
+
+The rules:
+
+- **Counted from the anchor:** due date n is `anchor + n × interval`, never the previous due
+  date plus one interval. A day that a month doesn't have becomes its last day: 31 Jan, 28 Feb,
+  31 Mar. A yearly 29 Feb is 28 Feb in normal years.
+- **Both ways:** n can be negative, so dates before the anchor count too. "Next due 1 Jan",
+  counted from 1 Dec, gives a payment on 1 Dec.
+- **Only inside the version's dates:** from `effective_from` to `effective_to` and the end
+  date, all included.
+- **Each payment uses the version in effect on its due date.** A price rise on the 15th doesn't
+  change a payment due on the 1st.
+- **Archived expenses count as 0** in every month.
+- **Ad hoc:** due once, on its anchor date.
+
+`due-dates.test.ts` covers each rule.
+
 ## Scripts
 
 | Script                             | What it does                                                                       |
