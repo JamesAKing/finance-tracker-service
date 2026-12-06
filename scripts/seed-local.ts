@@ -1,3 +1,4 @@
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Client } from "pg";
@@ -45,13 +46,47 @@ async function keycloakAdminToken() {
   return ((await res.json()) as { access_token: string }).access_token;
 }
 
-async function ensureKeycloakUser(user: LocalSeed["user"]) {
-  const res = await fetch(`${keycloakUrl}/admin/realms/${realm}/users`, {
-    method: "POST",
+const HASH_ITERATIONS = 210_000;
+
+function hashedPassword(password: string) {
+  const salt = randomBytes(16);
+  const value = pbkdf2Sync(password, salt, HASH_ITERATIONS, 64, "sha512");
+
+  return {
+    type: "password",
+    temporary: false,
+    secretData: JSON.stringify({
+      value: value.toString("base64"),
+      salt: salt.toString("base64"),
+      additionalParameters: {},
+    }),
+    credentialData: JSON.stringify({
+      hashIterations: HASH_ITERATIONS,
+      algorithm: "pbkdf2-sha512",
+      additionalParameters: {},
+    }),
+  };
+}
+
+async function keycloakAdmin(path: string, init: RequestInit = {}) {
+  return await fetch(`${keycloakUrl}/admin/realms/${realm}${path}`, {
+    ...init,
     headers: {
       authorization: `Bearer ${await keycloakAdminToken()}`,
       "content-type": "application/json",
     },
+  });
+}
+
+async function deleteKeycloakUser(email: string) {
+  const res = await keycloakAdmin(`/users?exact=true&username=${encodeURIComponent(email)}`);
+  const users = (await res.json()) as { id: string }[];
+  for (const { id } of users) await keycloakAdmin(`/users/${id}`, { method: "DELETE" });
+}
+
+async function ensureKeycloakUser(user: LocalSeed["user"]) {
+  const res = await keycloakAdmin("/users", {
+    method: "POST",
     body: JSON.stringify({
       username: user.email,
       email: user.email,
@@ -59,7 +94,7 @@ async function ensureKeycloakUser(user: LocalSeed["user"]) {
       lastName: user.lastName,
       emailVerified: true,
       enabled: true,
-      credentials: [{ type: "password", value: user.password, temporary: false }],
+      credentials: [hashedPassword(user.password)],
     }),
   });
   if (res.status === 409) return "already in Keycloak";
@@ -114,9 +149,11 @@ async function seedExpenses(api: ApiClient, seed: LocalSeed) {
 async function seedFile(file: string) {
   const seed = JSON.parse(await readFile(join(LOCAL_FOLDER, file), "utf8")) as LocalSeed;
   console.log(`\n${file} (${seed.user.email})`);
+  if (reset) {
+    await deleteKeycloakUser(seed.user.email);
+    console.log(`  removed app data for ${await deleteAppData(seed.user.email)} user`);
+  }
   console.log(`  ${await ensureKeycloakUser(seed.user)}`);
-
-  if (reset) console.log(`  removed app data for ${await deleteAppData(seed.user.email)} user`);
 
   const api = await signIn(apiUrl, seed.user);
   try {
