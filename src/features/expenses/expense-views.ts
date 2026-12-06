@@ -52,5 +52,10 @@ export function monthlyView(expense: ExpenseRecord, month: Temporal.PlainYearMon
   const inMonth = expense.versions.filter((version) => appliesIn(version, month));
   const shown = inMonth.toSorted(byEffectiveFrom).at(-1) ?? firstVersion(expense);
 
-  return { version: shown, totalMinor, paymentCount: payments.length };
+  return {
+    version: shown,
+    totalMinor,
+    paymentCount: payments.length,
+    dueDates: payments.map((payment) => payment.dueDate),
+  };
 }

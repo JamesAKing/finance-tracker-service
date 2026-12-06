@@ -1142,6 +1142,7 @@ components:
           category,
           monthTotalMinor,
           paymentCount,
+          dueDates,
         ]
       properties:
         id:
@@ -1168,6 +1169,13 @@ components:
         paymentCount:
           type: integer
           minimum: 1
+        dueDates:
+          type: array
+          minItems: 1
+          description: The dates of the payments due in the month, earliest first
+          items:
+            type: string
+            format: date
 
     MonthlyExpenses:
       type: object

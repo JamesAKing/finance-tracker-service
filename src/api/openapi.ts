@@ -735,6 +735,8 @@ export interface components {
             /** @description The sum of the payments due in the month, each at the price on its due date */
             monthTotalMinor: number;
             paymentCount: number;
+            /** @description The dates of the payments due in the month, earliest first */
+            dueDates: string[];
         };
         MonthlyExpenses: {
             /** @description The month used, as YYYY-MM */
