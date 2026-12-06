@@ -207,20 +207,6 @@ export function createExpenseRepository(db: Database) {
         return row;
       }
 
-      async function setArchived(expenseId: string, archived: boolean) {
-        return await asUser(async (tx) => {
-          const row = await findForUpdate(tx, expenseId);
-          if (!row) return false;
-          if ((row.archivedAt !== null) === archived) return true;
-
-          await tx
-            .update(expenses)
-            .set({ archivedAt: archived ? new Date() : null })
-            .where(withId(expenseId));
-          return true;
-        });
-      }
-
       async function saveSchedule(
         tx: Transaction,
         expense: typeof expenses.$inferSelect,
@@ -322,11 +308,14 @@ export function createExpenseRepository(db: Database) {
         },
 
         async archive(expenseId: string) {
-          return await setArchived(expenseId, true);
-        },
+          return await asUser(async (tx) => {
+            const row = await findForUpdate(tx, expenseId);
+            if (!row) return false;
+            if (row.archivedAt !== null) return true;
 
-        async restore(expenseId: string) {
-          return await setArchived(expenseId, false);
+            await tx.update(expenses).set({ archivedAt: new Date() }).where(withId(expenseId));
+            return true;
+          });
         },
       };
     },
