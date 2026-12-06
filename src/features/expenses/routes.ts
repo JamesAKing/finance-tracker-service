@@ -16,6 +16,7 @@ import type {
   ExpenseVersionRecord,
   NewExpense,
 } from "./expenses-repository.ts";
+import { type MonthSummary, monthSummary } from "./month-summary.ts";
 
 export type ExpensesRouterOptions = {
   expenses: ExpenseRepository;
@@ -148,6 +149,13 @@ function toMonthlyExpense(
   };
 }
 
+function toSummaryCards({ nextDue, ...figures }: MonthSummary): Schemas["MonthSummary"] {
+  return {
+    ...figures,
+    nextDue: nextDue && { ...nextDue, date: String(nextDue.date) },
+  };
+}
+
 function toDetail(expense: ExpenseRecord, today: Temporal.PlainDate): Schemas["ExpenseDetail"] {
   return {
     id: expense.id,
@@ -199,13 +207,15 @@ export function createExpensesRouter({
   router.get(
     "/monthly",
     async (req: ApiRequest<"listMonthlyExpenses">, res: ApiResponse<"listMonthlyExpenses">) => {
+      const today = todayFor(res);
       const month = req.query.month
         ? Temporal.PlainYearMonth.from(req.query.month)
-        : todayFor(res).toPlainYearMonth();
+        : today.toPlainYearMonth();
       const rows = await forCurrentUser(res).list("active");
 
       res.json({
         month: String(month),
+        summary: toSummaryCards(monthSummary(rows, month, today)),
         expenses: rows.flatMap((expense) => toMonthlyExpense(expense, month) ?? []),
       });
     },
