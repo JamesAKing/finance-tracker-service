@@ -285,22 +285,33 @@ The rules:
 
 ## Expenses API
 
-| Endpoint                              | What it gives                                                               |
-| ------------------------------------- | --------------------------------------------------------------------------- |
-| `POST /expenses`                      | Creates an expense and its version 1                                        |
-| `GET /expenses/monthly?month=YYYY-MM` | Monthly costs: expenses with a payment due that month, with the month total |
-| `GET /expenses?status=active          | archived`                                                                   | All costs: every expense with its current values, status and next due date |
-| `GET /expenses/{id}`                  | One expense with all its versions and the next 3 due dates                  |
+| Endpoint                                  | What it gives                                                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `POST /expenses`                          | Creates an expense and its version 1                                                                         |
+| `GET /expenses/monthly?month=YYYY-MM`     | Monthly costs: expenses with a payment due that month, with the month total                                  |
+| `GET /expenses?status=…`                  | All costs: every expense with its current values, status and next due date. Status is `active` or `archived` |
+| `GET /expenses/{id}`                      | One expense with all its versions and the next 3 due dates                                                   |
+| `POST /expenses/{id}/update`              | Saves the whole form from a date                                                                             |
+| `POST /expenses/{id}/archive`, `/restore` | Archives or restores an expense                                                                              |
 
 Rules for creating:
 
 - The browser only sends what the user chose. The service fills in the rest.
 - `nextDueDate` becomes the anchor date. Without `startDate`, the expense starts on the
   anchor date. A start date after the anchor date is refused.
-- `endDate` is optional and only for recurring expenses. It can't be before the anchor date.
+- `endDate` is optional and only for recurring expenses. It can't be before the start date.
 - Recurring expenses need a `frequency`. One-offs (`ad_hoc`) can't have one.
 - The bank account and category must be active. An archived or unknown one gets a 400 with a
   clear message.
+
+Rules for updating:
+
+- There is one action, update. The browser sends the whole form plus one `from` date.
+- Name and category are saved on the expense and apply to every month.
+- Amount, frequency, next due date, bank account and end date become a new version from `from`. The version before ends the day before. If a later version exists, the new one ends the day before it. Later versions never change.
+- If a version already starts on `from`, the update replaces it. That is how a mistake is corrected: update from the version's start date.
+- Stop is an update with today as the end date. A later end date on a new version extends a subscription.
+- An archived expense can't be updated (409). A bank account or category the expense already uses can stay when archived. A different archived one gets a 400.
 
 **Today's date.** The service works it out, never the browser. `src/time/today.ts` has one
 `Clock` with `today(userId)`, in UTC for now. A time zone per user would only change this
@@ -431,21 +442,18 @@ users who already existed.
 
 ### Expense tables
 
-Changeset 010 adds `expenses` and `expense_versions`. An expense is the fixed part: owner,
-type (`recurring` or `ad_hoc`) and archived date. A version holds the values that can
-change, and the dates it applies to (`effective_from` to `effective_to`, both included;
-`effective_to` null means open-ended).
+Changeset 010 adds `expenses` and `expense_versions`. Changeset 011 moves name and category from the versions to the expense. An expense holds what applies to every month: owner, type (`recurring` or `ad_hoc`), name, category and archived date. A version holds the values that change from a date (amount, frequency, anchor date, bank account, end date) and the dates it applies to (`effective_from` to `effective_to`, both included; `effective_to` null means open-ended).
 
 The database refuses bad data, so a bug in the app can't save it:
 
-| Rule                                                                                       | How                                                                                                       |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Versions of one expense never overlap                                                      | Exclusion constraint on `daterange(effective_from, effective_to, '[]')`. Needs the `btree_gist` extension |
-| A version's type matches its expense                                                       | `expense_type` is copied onto the version, with a foreign key to `expenses (id, type)`                    |
-| Recurring has a frequency. Ad hoc has no frequency and no end date                         | Check constraint                                                                                          |
-| Amount above 0, interval above 0, unit is week, month or year                              | Check constraints                                                                                         |
-| End date not before the anchor date. `effective_to` not before `effective_from`            | Check constraints                                                                                         |
-| A version only uses the user's own expense, bank account and category, and is made by them | Row level security `WITH CHECK` policy                                                                    |
+| Rule                                                                                                                           | How                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Versions of one expense never overlap                                                                                          | Exclusion constraint on `daterange(effective_from, effective_to, '[]')`. Needs the `btree_gist` extension |
+| A version's type matches its expense                                                                                           | `expense_type` is copied onto the version, with a foreign key to `expenses (id, type)`                    |
+| Recurring has a frequency. Ad hoc has no frequency and no end date                                                             | Check constraint                                                                                          |
+| Amount above 0, interval above 0, unit is week, month or year                                                                  | Check constraints                                                                                         |
+| End date not before `effective_from`. `effective_to` not before `effective_from`                                               | Check constraints                                                                                         |
+| An expense only uses the user's own category. A version only uses the user's own expense and bank account, and is made by them | Row level security `WITH CHECK` policies                                                                  |
 
 - **Money:** `amount_minor` is whole pence, as `bigint`. Drizzle reads it as a JS `number`,
   which is exact up to about £90 trillion.
@@ -486,11 +494,11 @@ It needs Keycloak and the service running (`npm run dev`). It then:
 
 It is safe to run again. It only creates or changes what is missing.
 
-| Data          | API used                                                                                           |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| Bank accounts | `POST /bank-accounts`, `POST /bank-accounts/{id}/archive` (one archived)                           |
-| Categories    | `POST /categories`, `POST /categories/{id}/archive` (one archived). The defaults come from sign-in |
-| Expenses      | `POST /expenses`: monthly, yearly, every 6 weeks, one with an end date and a one-off               |
+| Data          | API used                                                                                                        |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| Bank accounts | `POST /bank-accounts`, `POST /bank-accounts/{id}/archive` (one archived)                                        |
+| Categories    | `POST /categories`, `POST /categories/{id}/archive` (one archived). The defaults come from sign-in              |
+| Expenses      | `POST /expenses`, `POST /expenses/{id}/update` (one price change), `POST /expenses/{id}/archive` (one archived) |
 
 When a feature adds data, add a section to `scripts/seed/` and a row here. Use `api.create`
 for creates: it sends a new `Idempotency-Key` and returns the new ID from `Location`.

@@ -7,7 +7,11 @@ import { expenses, users } from "../../db/schema.ts";
 import { createUserRepository } from "../auth/user-repository.ts";
 import { createBankAccountRepository } from "../bank-accounts/bank-accounts-repository.ts";
 import { createCategoryRepository } from "../categories/categories-repository.ts";
-import { createExpenseRepository, type NewExpense } from "./expenses-repository.ts";
+import {
+  createExpenseRepository,
+  type ExpenseUpdate,
+  type NewExpense,
+} from "./expenses-repository.ts";
 
 const databases = connectIntegrationDatabases();
 const db = databases.appDb;
@@ -87,7 +91,8 @@ describe("expenses repository (real database, as finance_tracker_app)", () => {
       name: "Current",
       archived: false,
     });
-    assert.equal(version?.category.id, owner.categoryId);
+    assert.equal(found.name, "Rent");
+    assert.equal(found.category.id, owner.categoryId);
   });
 
   it("creates a one-off with no frequency", async () => {
@@ -150,5 +155,164 @@ describe("expenses repository (real database, as finance_tracker_app)", () => {
     assert.equal(await repository.forUser(other.userId).find(id), undefined);
     const seen = await repository.forUser(other.userId).list();
     assert.ok(!seen.some((expense) => expense.id === id));
+  });
+
+  describe("update", () => {
+    function change(user: Owner, from: string, values: Partial<ExpenseUpdate> = {}): ExpenseUpdate {
+      const { type: _, effectiveFrom: _from, ...values1 } = rent(user);
+      return { ...values1, from: date(from), ...values };
+    }
+
+    async function ranges(user: Owner, id: string) {
+      const found = await repository.forUser(user.userId).find(id);
+      return (found?.versions ?? [])
+        .toSorted((a, b) => Temporal.PlainDate.compare(a.effectiveFrom, b.effectiveFrom))
+        .map((version) => [
+          String(version.effectiveFrom),
+          version.effectiveTo && String(version.effectiveTo),
+          version.amountMinor,
+        ]);
+    }
+
+    it("adds a version from the date and ends the one before on the day before", async () => {
+      const id = await createFor(owner);
+
+      const result = await repository
+        .forUser(owner.userId)
+        .update(id, change(owner, "2027-04-01", { amountMinor: 99_000 }));
+
+      assert.deepEqual(result, { updated: true });
+      assert.deepEqual(await ranges(owner, id), [
+        ["2026-12-01", "2027-03-31", 95_000],
+        ["2027-04-01", null, 99_000],
+      ]);
+    });
+
+    it("ends a back-dated version on the day before a later version, and leaves that alone", async () => {
+      const id = await createFor(owner);
+      const user = repository.forUser(owner.userId);
+      await user.update(id, change(owner, "2027-06-01", { amountMinor: 99_000 }));
+
+      await user.update(id, change(owner, "2027-03-01", { amountMinor: 97_000 }));
+
+      assert.deepEqual(await ranges(owner, id), [
+        ["2026-12-01", "2027-02-28", 95_000],
+        ["2027-03-01", "2027-05-31", 97_000],
+        ["2027-06-01", null, 99_000],
+      ]);
+    });
+
+    it("replaces the version that starts on the same date", async () => {
+      const id = await createFor(owner);
+      const user = repository.forUser(owner.userId);
+      await user.update(id, change(owner, "2027-04-01", { amountMinor: 99_000 }));
+
+      await user.update(id, change(owner, "2027-04-01", { amountMinor: 98_000 }));
+
+      assert.deepEqual(await ranges(owner, id), [
+        ["2026-12-01", "2027-03-31", 95_000],
+        ["2027-04-01", null, 98_000],
+      ]);
+    });
+
+    it("starts a version before the first one and ends it the day before", async () => {
+      const id = await createFor(owner);
+
+      await repository
+        .forUser(owner.userId)
+        .update(id, change(owner, "2026-10-01", { amountMinor: 90_000 }));
+
+      assert.deepEqual(await ranges(owner, id), [
+        ["2026-10-01", "2026-11-30", 90_000],
+        ["2026-12-01", null, 95_000],
+      ]);
+    });
+
+    it("extends a subscription with a later end date as a new version", async () => {
+      const id = await createFor(owner, { endDate: date("2027-03-01") });
+
+      await repository
+        .forUser(owner.userId)
+        .update(id, change(owner, "2027-03-02", { endDate: date("2027-09-01") }));
+
+      const found = await repository.forUser(owner.userId).find(id);
+      assert.deepEqual(
+        found?.versions.map((version) => String(version.endDate)),
+        ["2027-03-01", "2027-09-01"],
+      );
+    });
+
+    it("saves the name and category on the expense", async () => {
+      const id = await createFor(owner);
+      const [newCategory] = (
+        await createCategoryRepository(db).forUser(owner.userId).list("active")
+      ).filter((category) => category.id !== owner.categoryId);
+      assert.ok(newCategory);
+
+      await repository
+        .forUser(owner.userId)
+        .update(id, change(owner, "2026-12-01", { name: "Flat rent", categoryId: newCategory.id }));
+
+      const found = await repository.forUser(owner.userId).find(id);
+      assert.equal(found?.name, "Flat rent");
+      assert.equal(found?.category.id, newCategory.id);
+      assert.equal(found?.versions.length, 1);
+    });
+
+    it("keeps an archived bank account the expense already uses, but refuses a new archived one", async () => {
+      const user = await createOwner(`keeping-${randomUUID()}`);
+      const id = await createFor(user);
+      const accounts = createBankAccountRepository(db).forUser(user.userId);
+      await accounts.archive(user.bankAccountId);
+      const unused = await accounts.create("Unused");
+      await accounts.archive(unused);
+      const userExpenses = repository.forUser(user.userId);
+
+      assert.deepEqual(await userExpenses.update(id, change(user, "2027-01-01")), {
+        updated: true,
+      });
+      assert.deepEqual(
+        await userExpenses.update(id, change(user, "2027-02-01", { bankAccountId: unused })),
+        { refused: "bank-account-archived" },
+      );
+    });
+
+    it("refuses an archived expense", async () => {
+      const id = await createFor(owner);
+      const user = repository.forUser(owner.userId);
+      await user.archive(id);
+
+      assert.deepEqual(await user.update(id, change(owner, "2027-01-01")), {
+        refused: "archived",
+      });
+    });
+
+    it("refuses another user's expense as not found", async () => {
+      const id = await createFor(owner);
+
+      assert.deepEqual(
+        await repository.forUser(other.userId).update(id, change(other, "2027-01-01")),
+        { refused: "not-found" },
+      );
+    });
+  });
+
+  describe("archive and restore", () => {
+    it("archives and restores an expense", async () => {
+      const id = await createFor(owner);
+      const user = repository.forUser(owner.userId);
+
+      assert.equal(await user.archive(id), true);
+      assert.equal((await user.find(id))?.archived, true);
+      assert.equal(await user.restore(id), true);
+      assert.equal((await user.find(id))?.archived, false);
+    });
+
+    it("can't archive another user's expense", async () => {
+      const id = await createFor(owner);
+
+      assert.equal(await repository.forUser(other.userId).archive(id), false);
+      assert.equal((await repository.forUser(owner.userId).find(id))?.archived, false);
+    });
   });
 });

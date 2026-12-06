@@ -18,8 +18,13 @@ export const relations = defineRelations(schema, (r) => ({
 	},
 	users: {
 		bankAccounts: r.many.bankAccounts(),
-		categories: r.many.categories(),
+		categoriesUserId: r.many.categories({
+			alias: "categories_userId_users_id"
+		}),
 		expenseVersions: r.many.expenseVersions(),
+		categoriesViaExpenses: r.many.categories({
+			alias: "categories_id_users_id_via_expenses"
+		}),
 		expenses: r.many.expenses(),
 		idempotencyKeys: r.many.idempotencyKeys(),
 		sessions: r.many.sessions(),
@@ -27,10 +32,16 @@ export const relations = defineRelations(schema, (r) => ({
 	categories: {
 		user: r.one.users({
 			from: r.categories.userId,
-			to: r.users.id
+			to: r.users.id,
+			alias: "categories_userId_users_id"
 		}),
 		categoryChanges: r.many.categoryChanges(),
-		expenseVersions: r.many.expenseVersions(),
+		users: r.many.users({
+			from: r.categories.id.through(r.expenses.categoryId),
+			to: r.users.id.through(r.expenses.userId),
+			alias: "categories_id_users_id_via_expenses"
+		}),
+		expenses: r.many.expenses(),
 	},
 	categoryChanges: {
 		category: r.one.categories({
@@ -43,10 +54,6 @@ export const relations = defineRelations(schema, (r) => ({
 			from: r.expenseVersions.bankAccountId,
 			to: r.bankAccounts.id
 		}),
-		category: r.one.categories({
-			from: r.expenseVersions.categoryId,
-			to: r.categories.id
-		}),
 		user: r.one.users({
 			from: r.expenseVersions.createdBy,
 			to: r.users.id
@@ -58,6 +65,10 @@ export const relations = defineRelations(schema, (r) => ({
 	},
 	expenses: {
 		expenseVersions: r.many.expenseVersions(),
+		category: r.one.categories({
+			from: r.expenses.categoryId,
+			to: r.categories.id
+		}),
 		user: r.one.users({
 			from: r.expenses.userId,
 			to: r.users.id

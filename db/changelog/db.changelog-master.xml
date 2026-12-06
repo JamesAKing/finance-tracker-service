@@ -15,4 +15,5 @@
   <include file="changes/008-create-idempotency-keys.sql" relativeToChangelogFile="true"/>
   <include file="changes/009-create-categories.sql" relativeToChangelogFile="true"/>
   <include file="changes/010-create-expenses.sql" relativeToChangelogFile="true"/>
+  <include file="changes/011-move-expense-name-and-category.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

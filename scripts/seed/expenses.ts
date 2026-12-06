@@ -7,6 +7,8 @@ type Named = { id: string; name: string; archivedAt: string | null };
 type WantedExpense = Omit<Schemas["ExpenseInput"], "bankAccountId" | "categoryId"> & {
   bankAccount: string;
   category: string;
+  priceChange?: { from: string; amountMinor: number };
+  archived?: boolean;
 };
 
 const WANTED_EXPENSES: WantedExpense[] = [
@@ -26,8 +28,10 @@ const WANTED_EXPENSES: WantedExpense[] = [
     amountMinor: 1_099,
     frequency: { count: 1, unit: "month" },
     nextDueDate: "2026-12-14",
+    startDate: "2026-06-14",
     bankAccount: "Current account",
     category: "Subscriptions",
+    priceChange: { from: "2027-02-01", amountMinor: 1_299 },
   },
   {
     type: "recurring",
@@ -68,6 +72,16 @@ const WANTED_EXPENSES: WantedExpense[] = [
     bankAccount: "Joint account",
     category: "Other",
   },
+  {
+    type: "recurring",
+    name: "Old phone contract",
+    amountMinor: 2_500,
+    frequency: { count: 1, unit: "month" },
+    nextDueDate: "2026-12-05",
+    bankAccount: "Current account",
+    category: "Utilities",
+    archived: true,
+  },
 ];
 
 function activeIdNamed(rows: Named[], name: string) {
@@ -84,18 +98,30 @@ export async function seedExpenses(api: ApiClient) {
   ]);
   const results: string[] = [];
 
-  for (const { bankAccount, category, ...wanted } of WANTED_EXPENSES) {
+  for (const { bankAccount, category, priceChange, archived, ...wanted } of WANTED_EXPENSES) {
     if (existing.some((expense) => expense.name === wanted.name)) {
       results.push(`${wanted.name}: already there`);
       continue;
     }
 
-    await api.create("/api/expenses", {
+    const input = {
       ...wanted,
       bankAccountId: activeIdNamed(bankAccounts, bankAccount),
       categoryId: activeIdNamed(categories, category),
-    });
-    results.push(`${wanted.name}: created`);
+    };
+    const id = await api.create("/api/expenses", input);
+    const changes = ["created"];
+
+    if (priceChange) {
+      const { type: _, startDate: _start, ...values } = input;
+      await api.send("POST", `/api/expenses/${id}/update`, { ...values, ...priceChange });
+      changes.push(`price from ${priceChange.from}`);
+    }
+    if (archived) {
+      await api.send("POST", `/api/expenses/${id}/archive`);
+      changes.push("archived");
+    }
+    results.push(`${wanted.name}: ${changes.join(", ")}`);
   }
 
   return results;
