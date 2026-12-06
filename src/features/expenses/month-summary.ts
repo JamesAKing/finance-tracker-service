@@ -23,19 +23,21 @@ export type MonthSummary = {
 const compareDates = (a: Temporal.PlainDate, b: Temporal.PlainDate) =>
   Temporal.PlainDate.compare(a, b);
 
-function paymentsIn(expenses: ExpenseRecord[], month: Temporal.PlainYearMonth): DuePayment[] {
-  return expenses
-    .flatMap(({ id, name, ...expense }) =>
-      monthTotal(expense, month).payments.map((payment) => ({ id, name, ...payment })),
-    )
-    .sort((a, b) => compareDates(a.dueDate, b.dueDate));
+function amountsDue(expense: ExpenseRecord, month: Temporal.PlainYearMonth): DuePayment[] {
+  const view = monthlyView(expense, month);
+  if (!view) return [];
+
+  const { id, name } = expense;
+  if (view.spread) {
+    return view.dueDates.map((dueDate) => ({ id, name, dueDate, amountMinor: view.totalMinor }));
+  }
+  return monthTotal(expense, month).payments.map((payment) => ({ id, name, ...payment }));
 }
 
-function totalToPutAside(expenses: ExpenseRecord[], month: Temporal.PlainYearMonth) {
-  return expenses.reduce(
-    (total, expense) => total + (monthlyView(expense, month)?.totalMinor ?? 0),
-    0,
-  );
+function amountsDueIn(expenses: ExpenseRecord[], month: Temporal.PlainYearMonth) {
+  return expenses
+    .flatMap((expense) => amountsDue(expense, month))
+    .sort((a, b) => compareDates(a.dueDate, b.dueDate));
 }
 
 function sum(payments: DuePayment[]) {
@@ -65,7 +67,7 @@ export function monthSummary(
   month: Temporal.PlainYearMonth,
   today: Temporal.PlainDate,
 ): MonthSummary {
-  const payments = paymentsIn(expenses, month);
+  const payments = amountsDueIn(expenses, month);
   const period = periodOf(month, today);
   const notYetPaid =
     period === "current"
@@ -74,8 +76,8 @@ export function monthSummary(
 
   return {
     period,
-    totalMinor: totalToPutAside(expenses, month),
-    previousTotalMinor: totalToPutAside(expenses, month.subtract({ months: 1 })),
+    totalMinor: sum(payments),
+    previousTotalMinor: sum(amountsDueIn(expenses, month.subtract({ months: 1 }))),
     stillToPayMinor: period === "past" ? 0 : sum(notYetPaid),
     nextDue: period === "past" ? null : firstDue(notYetPaid),
   };

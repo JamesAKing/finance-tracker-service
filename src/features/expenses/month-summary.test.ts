@@ -88,7 +88,7 @@ describe("monthSummary", () => {
     assert.equal(summary.nextDue, null);
   });
 
-  it("counts a spread cost's share in the total, but its real payment in still to pay", () => {
+  it("counts a spread cost's share, not its real payment, in every card", () => {
     const insurance = expenseRecord(
       "insurance-id",
       [
@@ -106,7 +106,32 @@ describe("monthSummary", () => {
 
     assert.equal(summary.totalMinor, 4_000);
     assert.equal(summary.previousTotalMinor, 4_000);
-    assert.equal(summary.stillToPayMinor, 48_000);
+    assert.equal(summary.stillToPayMinor, 4_000);
     assert.equal(String(summary.nextDue?.date), "2026-12-20");
+    assert.equal(summary.nextDue?.totalMinor, 4_000);
+  });
+
+  it("treats a spread cost's share as paid once its day has passed", () => {
+    const presents = expenseRecord(
+      "presents-id",
+      [
+        versionRecord({
+          amountMinor: 103_000,
+          frequency: { count: 1, unit: "year" },
+          anchorDate: date("2026-01-01"),
+          effectiveFrom: date("2026-01-01"),
+        }),
+      ],
+      { name: "Presents" },
+    );
+
+    const december = monthSummary([presents], month("2026-12"), TODAY);
+    const january = monthSummary([presents], month("2027-01"), TODAY);
+
+    assert.equal(december.totalMinor, 8_584);
+    assert.equal(december.stillToPayMinor, 0);
+    assert.equal(december.nextDue, null);
+    assert.equal(january.stillToPayMinor, 8_584);
+    assert.equal(january.nextDue?.totalMinor, 8_584);
   });
 });

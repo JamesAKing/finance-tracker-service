@@ -327,14 +327,16 @@ costs stay as real payments. The row has `spread: true`.
 **Month summary.** `GET /expenses/monthly` also returns `summary`, the figures for the
 summary cards (`month-summary.ts`). Archived expenses are left out.
 
-| Field                | Past month                                                            | Current month                           | Future month                 |
-| -------------------- | --------------------------------------------------------------------- | --------------------------------------- | ---------------------------- |
-| `totalMinor`         | What to put aside: the rows' totals, with spread costs at their share | Same                                    | Same                         |
-| `previousTotalMinor` | The month before's total                                              | Same                                    | Same                         |
-| `stillToPayMinor`    | 0                                                                     | Payments due today and later            | The total                    |
-| `nextDue`            | null                                                                  | The next date with payments, from today | The first date with payments |
+| Field                | Past month                                                            | Current month                              | Future month                 |
+| -------------------- | --------------------------------------------------------------------- | ------------------------------------------ | ---------------------------- |
+| `totalMinor`         | What to put aside: the rows' totals, with spread costs at their share | Same                                       | Same                         |
+| `previousTotalMinor` | The month before's total                                              | Same                                       | Same                         |
+| `stillToPayMinor`    | 0                                                                     | Amounts due today and later                | The total                    |
+| `nextDue`            | null                                                                  | The next date with amounts due, from today | The first date with payments |
 
 `nextDue` lists every expense due on that date. It is null when the month has none left.
+Every card counts a spread cost at its share, on its date that month, as the rows do. The
+real yearly payment is not shown yet.
 
 **Current version** (all costs and detail): the latest version that started on or before today,
 or the first version if none has started yet. **Monthly costs** show the latest version that

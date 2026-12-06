@@ -736,9 +736,9 @@ export interface components {
             totalMinor: number;
             /** @description The same total for the month before */
             previousTotalMinor: number;
-            /** @description Past month 0. Current month, payments due today and later. Future month, the total */
+            /** @description Past month 0. Current month, amounts due today and later (a spread cost counts its share on its date). Future month, the total */
             stillToPayMinor: number;
-            /** @description Past month null. Current month, the next date with payments, from today. Future month, the first date with payments. Null when the month has none left */
+            /** @description Past month null. Current month, the next date with amounts due, from today. Future month, the first date with amounts due. Spread costs count their share. Null when the month has none left */
             nextDue: components["schemas"]["NextDue"] | null;
         };
         NextDue: {
