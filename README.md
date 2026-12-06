@@ -515,6 +515,23 @@ It is safe to run again. It only creates or changes what is missing.
 When a feature adds data, add a section to `scripts/seed/` and a row here. Use `api.create`
 for creates: it sends a new `Idempotency-Key` and returns the new ID from `Location`.
 
+#### Local seed data (never committed)
+
+`npm run seed:local` loads every JSON file in `scripts/seed/local/`. Git ignores that folder,
+so it can hold real figures. Each file has a user, bank accounts, extra categories and
+expenses (the `ExpenseInput` shape, with names for `bankAccount` and `category`). For
+each file it:
+
+1. With `--reset`, deletes the user from Keycloak and the user's app data (as the owner role)
+   first, so the data looks as if it was always that way.
+2. Creates the user in Keycloak through the admin API, if it isn't there yet. It sends the
+   password already hashed (PBKDF2-SHA512), like the identity repo's test user, so a short local
+   password such as `password` passes the realm's 12-character rule.
+3. Signs in as the user and creates what is missing through the API.
+
+It needs `KEYCLOAK_ADMIN_PASSWORD` (the `KC_ADMIN_PASSWORD` from the identity repo's `.env`) and
+`DATABASE_OWNER_URL`.
+
 Optional env vars: `SEED_API_URL` (default `http://localhost:$PORT`), `SEED_EMAIL` and
 `SEED_PASSWORD` (default the test user in the identity repo: `test@example.com` /
 `password`).

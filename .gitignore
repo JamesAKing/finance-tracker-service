@@ -30,3 +30,6 @@ coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local seed data. May hold real figures, so never committed.
+scripts/seed/local/
